@@ -29,8 +29,24 @@ rule all:
     input:
         [expand(out_path(n, d), chrom=CHROMS) for n, d in FINAL]
 
+rule prep_input:
+    input:
+        raw=config["raw_input"]
+    output:
+        vcf=config["input_vcf"],
+        index=config["input_vcf"] + ".tbi",
+        labels=config["labels"]
+    params:
+        chrom_prefix=config["chrom_prefix"]
+    shell:
+        "python scripts/prep_clinvar.py --input {input.raw:q} "
+        "--chrom-prefix {params.chrom_prefix:q} --out-vcf {output.vcf:q} "
+        "--labels {output.labels:q}"
+
 for _name, _meta in REG.items():
     _inputs = [out_path(PROD[d], d) for d in _meta["consumes"]]
+    if _name == "normalise":
+        _inputs += [config["input_vcf"], config["input_vcf"] + ".tbi", config["labels"]]
     _outputs = [out_path(_name, d) for d in _meta["produces"]]
     rule:
         name: f"run_{_name}"

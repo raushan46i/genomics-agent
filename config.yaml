@@ -1,8 +1,10 @@
 # ---- Main settings: sirf yahi file edit karni hai ----
 chromosomes: ["22"]          # ["1","2",...,"22","X","Y"] karne se poora genome
-genome_build: hg38
+raw_input: data/raw/clinvar_chr22.vcf
+genome_build: GRCh38
 chrom_prefix: "chr"          # agar VCF mein "chr22" likha hai to "chr" likho
 input_vcf: /home/raushan/Variant_ai/genomics-agent/data/input/sample.vcf.gz
+labels: data/input/clinvar_labels.tsv
 reference_fasta: /home/raushan/variant-ai/data/reference/GRCh38_chr22.fa
 
 output_dir: data/outputs
