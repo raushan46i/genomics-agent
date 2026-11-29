@@ -1,0 +1,5 @@
+name: snpeff
+description: SnpEff functional annotation (ANN field)
+consumes: [normalised_vcf]
+produces:
+  snpeff_vcf: snpeff.vcf.gz

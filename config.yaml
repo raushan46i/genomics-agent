@@ -1,0 +1,30 @@
+# ---- Main settings: sirf yahi file edit karni hai ----
+chromosomes: ["22"]          # ["1","2",...,"22","X","Y"] karne se poora genome
+genome_build: hg38
+chrom_prefix: "chr"          # agar VCF mein "chr22" likha hai to "chr" likho
+input_vcf: /home/raushan/Variant_ai/genomics-agent/data/input/sample.vcf.gz
+reference_fasta: /home/raushan/variant-ai/data/reference/GRCh38_chr22.fa
+
+output_dir: data/outputs
+db_path: data/genomics.db
+routing_table: config/routing.yaml
+
+# ---- Per-tool settings (tools/<naam>/run.py ko ye params milte hain) ----
+tools:
+  annovar:
+    annovar_dir: /mnt/d/genome_project/annovar/annovar
+    humandb: /mnt/d/genome_project/annovar/annovar/humandb
+    protocols: "refGene,dbnsfp42a"
+    operations: "g,f"
+  snpeff:
+    genome: GRCh38.115       # wahi jo Project-I mein install kiya tha
+    memory: 4g
+    command: snpEff
+
+# ---- Agar koi stage tumne pehle manually kar liya hai, to uska output yahan do ----
+# Pipeline us tool ko dobara nahi chalayegi, bas ye file use karegi.
+# {chrom} chromosome se replace hota hai.
+existing: {}
+#  normalise: /home/you/work/chr{chrom}.normalised.vcf.gz
+#  snpeff:    /home/you/work/chr{chrom}.snpeff.vcf.gz
+#  annovar:   /home/you/work/chr{chrom}.hg38_multianno.txt

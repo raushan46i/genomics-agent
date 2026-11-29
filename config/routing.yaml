@@ -1,0 +1,29 @@
+# Precedence: upar wali class neeche wali se jeetegi.
+# NOTE: ye starting version hai - isse apni synopsis ki Table 6.1 se match karke edit karo.
+classes:
+  - name: structural
+    info_keys: [SVTYPE]                 # INFO mein ye key ho to structural
+    terms: [structural_variant, transcript_ablation, feature_ablation, copy_number_change]
+  - name: loss_of_function
+    terms: [frameshift_variant, stop_gained, start_lost, stop_lost,
+            splice_acceptor_variant, splice_donor_variant]
+  - name: splice_altering
+    terms: [splice_region_variant, splice_donor_5th_base_variant,
+            splice_donor_region_variant, splice_polypyrimidine_tract_variant]
+  - name: missense
+    terms: [missense_variant, nonsynonymous_variant, protein_altering_variant]
+  - name: inframe_indel
+    terms: [inframe_insertion, inframe_deletion, disruptive_inframe_insertion,
+            disruptive_inframe_deletion, conservative_inframe_insertion,
+            conservative_inframe_deletion]
+  - name: synonymous
+    terms: [synonymous_variant, stop_retained_variant, start_retained_variant]
+  - name: utr_ncrna
+    terms: [5_prime_UTR_variant, 3_prime_UTR_variant, 5_prime_UTR_premature_start_codon_gain_variant,
+            non_coding_transcript_exon_variant, non_coding_transcript_variant, mature_miRNA_variant]
+  - name: intronic
+    terms: [intron_variant]
+  - name: intergenic
+    terms: [intergenic_region, intergenic_variant, upstream_gene_variant,
+            downstream_gene_variant, regulatory_region_variant, TF_binding_site_variant]
+fallback: unclassified

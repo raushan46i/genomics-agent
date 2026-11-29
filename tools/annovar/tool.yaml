@@ -1,0 +1,5 @@
+name: annovar
+description: ANNOVAR table annotation
+consumes: [normalised_vcf]
+produces:
+  annovar_table: annovar.hg38_multianno.txt

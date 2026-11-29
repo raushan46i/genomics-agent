@@ -1,0 +1,5 @@
+name: normalise
+description: M1 - chromosome slice, multiallelic split, exact-duplicate removal
+consumes: []
+produces:
+  normalised_vcf: normalised.vcf.gz

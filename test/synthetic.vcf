@@ -1,0 +1,16 @@
+##fileformat=VCFv4.2
+##contig=<ID=22>
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+22	100	.	A	<DEL>	.	PASS	SVTYPE=DEL;END=5000
+22	200	.	AC	A	.	PASS	ANN=A|frameshift_variant|HIGH|GENE1|g1|transcript|t1
+22	300	.	C	T	.	PASS	ANN=T|stop_gained|HIGH|GENE2|g2|transcript|t2
+22	400	.	G	A	.	PASS	ANN=A|splice_region_variant&intron_variant|LOW|GENE3|g3|transcript|t3
+22	500	.	C	G	.	PASS	ANN=G|missense_variant|MODERATE|GENE4|g4|transcript|t4
+22	600	.	T	TGGC	.	PASS	ANN=TGGC|disruptive_inframe_insertion|MODERATE|GENE5|g5|transcript|t5
+22	700	.	A	G	.	PASS	ANN=G|synonymous_variant|LOW|GENE6|g6|transcript|t6
+22	800	.	T	C	.	PASS	ANN=C|3_prime_UTR_variant|MODIFIER|GENE7|g7|transcript|t7
+22	900	.	T	A	.	PASS	ANN=A|intron_variant|MODIFIER|GENE8|g8|transcript|t8
+22	1000	.	G	C	.	PASS	ANN=C|intergenic_region|MODIFIER|-|-|intergenic_region|
+22	1100	.	A	T	.	PASS	ANN=T|some_unknown_term|MODIFIER|GENE9|g9|transcript|t9
+22	1200	.	A	.	.	PASS	.
+22	1300	.	G	A,C	.	PASS	ANN=A|synonymous_variant|LOW|GENE10|g10|transcript|t10

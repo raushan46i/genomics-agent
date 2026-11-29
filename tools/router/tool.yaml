@@ -1,0 +1,5 @@
+name: router
+description: M3 - variant ko 9 classes mein route karta hai (config/routing.yaml se)
+consumes: [snpeff_vcf]
+produces:
+  routed_tsv: routed.tsv

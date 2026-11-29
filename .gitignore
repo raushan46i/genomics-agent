@@ -1,0 +1,7 @@
+data/raw/
+data/input/
+data/outputs/
+*.db
+*.backup
+__pycache__/
+.snakemake/

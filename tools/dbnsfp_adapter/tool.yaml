@@ -1,0 +1,6 @@
+name: dbnsfp_adapter
+description: Extract dbNSFP42a scores from ANNOVAR output
+consumes: [annovar_table, routed_tsv]
+produces:
+  dbnsfp_scores: dbnsfp42a_scores.tsv
+  dbnsfp_coverage: dbnsfp42a_coverage.tsv
