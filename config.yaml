@@ -18,10 +18,13 @@ tools:
     humandb: /mnt/d/genome_project/annovar/annovar/humandb
     protocols: "refGene,dbnsfp42a"
     operations: "g,f"
+    buildver: hg38
   snpeff:
     genome: GRCh38.115       # wahi jo Project-I mein install kiya tha
     memory: 4g
-    command: snpEff
+    command: /home/raushan/miniconda3/envs/variant-ai/bin/snpEff
+    config_file: /home/raushan/miniconda3/envs/variant-ai/share/snpeff-5.4.0c-0/snpEff.config
+    data_dir: /home/raushan/miniconda3/envs/variant-ai/share/snpeff-5.4.0c-0/data
 
 # ---- Agar koi stage tumne pehle manually kar liya hai, to uska output yahan do ----
 # Pipeline us tool ko dobara nahi chalayegi, bas ye file use karegi.
