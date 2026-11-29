@@ -47,7 +47,7 @@ def route_vcf(vcf_path, table_path, out_path, rejected_path=None):
     counts, n_bad, n_unknown = {}, 0, 0
     rej = open(rejected_path, "w") if rejected_path else None
     with opener(vcf_path, "rt") as fh, open(out_path, "w") as out:
-        out.write("chrom\tpos\tref\talt\tgene\tconsequences\tclass\tmatched_by\n")
+        out.write("chrom\tVariationID\tpos\tref\talt\tgene\tconsequences\tclass\tmatched_by\n")
         for line in fh:
             if line.startswith("#") or not line.strip():
                 continue
@@ -64,11 +64,8 @@ def route_vcf(vcf_path, table_path, out_path, rejected_path=None):
             cls, why = classify(terms, info, classes, fallback)
             if cls == fallback:
                 n_unknown += 1
-                if rej:
-                    rej.write(line)
-                continue
             counts[cls] = counts.get(cls, 0) + 1
-            out.write("\t".join([f[0], f[1], f[3], f[4], gene,
+            out.write("\t".join([f[0], f[2], f[1], f[3], f[4], gene,
                                  "&".join(sorted(terms)), cls, why]) + "\n")
     if rej:
         rej.close()

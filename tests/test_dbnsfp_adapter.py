@@ -11,7 +11,7 @@ from core.dbnsfp_adapter import (
 
 
 HEADER = [
-    "Chr", "Start", "Ref", "Alt", "SIFT_score", "SIFT_pred",
+    "Chr", "Start", "Ref", "Alt", "VariationID", "SIFT_score", "SIFT_pred",
     "Polyphen2_HDIV_score", "Polyphen2_HDIV_pred",
     "Polyphen2_HVAR_score", "Polyphen2_HVAR_pred", "REVEL_score",
     "CADD_raw", "CADD_phred", "DANN_score",
@@ -30,7 +30,9 @@ def write_annotation(path, rows, header=HEADER):
 def write_routes(path, rows):
     with open(path, "w", newline="") as handle:
         writer = csv.DictWriter(
-            handle, fieldnames=["chrom", "pos", "ref", "alt", "class"], delimiter="\t"
+            handle,
+            fieldnames=["chrom", "VariationID", "pos", "ref", "alt", "class"],
+            delimiter="\t",
         )
         writer.writeheader()
         writer.writerows(rows)
@@ -44,7 +46,7 @@ def test_variant_key_and_score_extraction(tmp_path):
     annotation = tmp_path / "annovar.tsv"
     routes = tmp_path / "routes.tsv"
     write_annotation(annotation, [{
-        "Chr": "chr22", "Start": "100", "Ref": "A", "Alt": "C",
+        "Chr": "chr22", "Start": "100", "Ref": "A", "Alt": "C", "VariationID": "clinvar_1",
         "SIFT_score": "0.01", "SIFT_pred": "D",
         "Polyphen2_HDIV_score": "0.91", "Polyphen2_HDIV_pred": "D",
         "Polyphen2_HVAR_score": "0.88", "Polyphen2_HVAR_pred": "D",
@@ -52,11 +54,15 @@ def test_variant_key_and_score_extraction(tmp_path):
         "DANN_score": "0.81", "fathmm-MKL_coding_score": "0.93",
         "fathmm-MKL_coding_pred": "D", "FATHMM_score": "0.2", "FATHMM_pred": "T",
     }])
-    write_routes(routes, [{"chrom": "chr22", "pos": "100", "ref": "A", "alt": "C", "class": "missense"}])
+    write_routes(routes, [{
+        "chrom": "chr22", "VariationID": "clinvar_1", "pos": "999",
+        "ref": "T", "alt": "G", "class": "missense",
+    }])
 
     rows = extract_scores(annotation, routes)
     assert variant_id("chr22", "100", "A", "C") == "chr22:100:A:C"
     assert score(rows, "SIFT_score")["score_value"] == "0.01"
+    assert score(rows, "SIFT_score")["VariationID"] == "clinvar_1"
     assert score(rows, "SIFT_pred")["prediction"] == "D"
     assert score(rows, "Polyphen2_HDIV_score")["score_value"] == "0.91"
     assert score(rows, "Polyphen2_HVAR_pred")["prediction"] == "D"
@@ -72,7 +78,10 @@ def test_variant_key_and_score_extraction(tmp_path):
 def test_missing_value_and_invalid_numeric_are_explicit(tmp_path):
     annotation = tmp_path / "annovar.tsv"
     row = {column: "." for column in HEADER}
-    row.update({"Chr": "22", "Start": "1", "Ref": "A", "Alt": "G", "CADD_raw": "not-a-number"})
+    row.update({
+        "Chr": "22", "Start": "1", "Ref": "A", "Alt": "G",
+        "VariationID": "clinvar_1", "CADD_raw": "not-a-number",
+    })
     write_annotation(annotation, [row])
     rows = extract_scores(annotation)
     assert score(rows, "SIFT_score")["missing_reason"] == "missing_value"
@@ -84,8 +93,8 @@ def test_missing_value_and_invalid_numeric_are_explicit(tmp_path):
 def test_missing_source_column_is_explicit(tmp_path):
     annotation = tmp_path / "annovar.tsv"
     write_annotation(annotation, [{
-        "Chr": "22", "Start": "1", "Ref": "A", "Alt": "G",
-    }], header=["Chr", "Start", "Ref", "Alt"])
+        "Chr": "22", "Start": "1", "Ref": "A", "Alt": "G", "VariationID": "clinvar_1",
+    }], header=["Chr", "Start", "Ref", "Alt", "VariationID"])
     rows = extract_scores(annotation)
     assert score(rows, "REVEL_score")["missing_reason"] == "missing_source_column"
     assert score(rows, "REVEL_score")["raw_value"] == ""
@@ -95,7 +104,7 @@ def test_fathmm_and_fathmm_mkl_are_distinct(tmp_path):
     annotation = tmp_path / "annovar.tsv"
     row = {column: "." for column in HEADER}
     row.update({
-        "Chr": "22", "Start": "1", "Ref": "A", "Alt": "G",
+        "Chr": "22", "Start": "1", "Ref": "A", "Alt": "G", "VariationID": "clinvar_1",
         "FATHMM_score": "0.2", "FATHMM_pred": "T",
         "fathmm-MKL_coding_score": "0.9", "fathmm-MKL_coding_pred": "D",
     })
@@ -110,16 +119,25 @@ def test_fathmm_and_fathmm_mkl_are_distinct(tmp_path):
 
 def test_deterministic_output_and_coverage_by_class(tmp_path):
     annotation = tmp_path / "annovar.tsv"
+    routes = tmp_path / "routes.tsv"
     rows = []
     for pos, cls, value in [("2", "missense", "0.2"), ("1", "intronic", "0.1")]:
         row = {column: "." for column in HEADER}
-        row.update({"Chr": "22", "Start": pos, "Ref": "A", "Alt": "G", "SIFT_score": value})
+        clinvar_id = "clinvar_" + pos
+        row.update({
+            "Chr": "22", "Start": pos, "Ref": "A", "Alt": "G",
+            "VariationID": clinvar_id, "SIFT_score": value,
+        })
         rows.append(row)
+    write_routes(routes, [
+        {"chrom": "22", "VariationID": "clinvar_2", "pos": "900", "ref": "T", "alt": "C", "class": "missense"},
+        {"chrom": "22", "VariationID": "clinvar_1", "pos": "800", "ref": "C", "alt": "T", "class": "intronic"},
+    ])
     write_annotation(annotation, rows)
-    result = extract_scores(annotation)
+    result = extract_scores(annotation, routes)
     assert [row["pos"] for row in result[: len(result) // 2]] == ["2"] * (len(result) // 2)
-    result[0]["class"] = "missense"
-    result[len(result) // 2]["class"] = "intronic"
+    assert result[0]["class"] == "missense"
+    assert result[len(result) // 2]["class"] == "intronic"
     report = coverage_report(result)
     sift_all = next(row for row in report if row["score_name"] == "SIFT_score" and row["class"] == "all")
     assert sift_all["total_variants"] == "2"

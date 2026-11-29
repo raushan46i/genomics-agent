@@ -32,6 +32,7 @@ SCORE_FIELDS = (
 
 SCORE_COLUMNS = (
     "variant_id",
+    "VariationID",
     "chrom",
     "pos",
     "ref",
@@ -79,15 +80,24 @@ def _numeric_value(raw: str) -> str | None:
     return format(value, ".15g")
 
 
-def _class_by_variant(path: str | Path | None) -> dict[str, str]:
+def _class_by_variation_id(path: str | Path | None) -> dict[str, str]:
     if path is None:
         return {}
     with open(path, newline="") as handle:
         rows = csv.DictReader(handle, delimiter="\t")
-        result = {}
+        if rows.fieldnames is None:
+            raise ValueError(f"Router output has no header: {path}")
+        missing = {"VariationID", "class"} - set(rows.fieldnames)
+        if missing:
+            raise ValueError(
+                f"Router output is missing ID join columns: {', '.join(sorted(missing))}"
+            )
+        result: dict[str, str] = {}
         for row in rows:
-            key = variant_id(row["chrom"], row["pos"], row["ref"], row["alt"])
-            result[key] = row.get("class", "")
+            variation_id = row["VariationID"]
+            if not variation_id or variation_id == ".":
+                raise ValueError(f"Router row has no VariationID: {row}")
+            result[variation_id] = row["class"]
         return result
 
 
@@ -96,7 +106,7 @@ def _read_annotation_rows(path: str | Path) -> tuple[list[str], list[dict[str, s
         reader = csv.DictReader(handle, delimiter="\t")
         if reader.fieldnames is None:
             raise ValueError(f"ANNOVAR table has no header: {path}")
-        required = {"Chr", "Start", "Ref", "Alt"}
+        required = {"Chr", "Start", "Ref", "Alt", "VariationID"}
         missing = sorted(required - set(reader.fieldnames))
         if missing:
             raise ValueError(f"ANNOVAR table is missing join columns: {', '.join(missing)}")
@@ -112,7 +122,7 @@ def extract_scores(
 ) -> list[dict[str, str]]:
     """Return deterministic long-form score rows, including unavailable values."""
     fields, annotations = _read_annotation_rows(annovar_path)
-    classes = _class_by_variant(routed_path)
+    classes = _class_by_variation_id(routed_path)
     rows: list[dict[str, str]] = []
 
     for annotation in annotations:
@@ -120,16 +130,22 @@ def extract_scores(
         pos = annotation["Start"]
         ref = annotation["Ref"]
         alt = annotation["Alt"]
+        clinvar_id = annotation["VariationID"]
+        if not clinvar_id or clinvar_id == ".":
+            raise ValueError(f"ANNOVAR row has no VariationID: {annotation}")
         key = variant_id(chrom, pos, ref, alt)
+        if routed_path is not None and clinvar_id not in classes:
+            raise ValueError(f"No router class found for VariationID {clinvar_id}")
         for predictor, field, field_type, direction, unit in SCORE_FIELDS:
             raw = annotation.get(field) if field in fields else None
             row = {
                 "variant_id": key,
+                "VariationID": clinvar_id,
                 "chrom": chrom,
                 "pos": pos,
                 "ref": ref,
                 "alt": alt,
-                "class": classes.get(key, ""),
+                "class": classes.get(clinvar_id, ""),
                 "predictor": predictor,
                 "predictor_version": "42a",
                 "build": build,

@@ -38,22 +38,45 @@ def test_synthetic_vcf_all_classes(tmp_path):
         "100": "structural", "200": "loss_of_function", "300": "loss_of_function",
         "400": "splice_altering", "500": "missense", "600": "inframe_indel",
         "700": "synonymous", "800": "utr_ncrna", "900": "intronic",
-        "1000": "intergenic", "1300": "synonymous"}
+        "1000": "intergenic", "1100": "unclassified", "1300": "synonymous"}
     assert stats["_rejected"] == 1
     assert stats["_unknown"] == 1
     assert set(rows.values()) <= {
         "structural", "loss_of_function", "splice_altering", "missense",
-        "inframe_indel", "synonymous", "utr_ncrna", "intronic", "intergenic"}
+        "inframe_indel", "synonymous", "utr_ncrna", "intronic", "intergenic",
+        "unclassified"}
 
 
-def test_unknown_consequence_is_rejected(tmp_path):
+def test_unknown_consequence_is_routed_to_fallback(tmp_path):
     out = tmp_path / "routed.tsv"
     rejected = tmp_path / "rejected.tsv"
     stats = route_vcf("test/synthetic.vcf", TABLE, str(out), str(rejected))
     rows = list(csv.DictReader(open(out), delimiter="\t"))
-    assert not any(row["pos"] == "1100" for row in rows)
+    assert next(row for row in rows if row["pos"] == "1100")["class"] == "unclassified"
     assert stats["_unknown"] == 1
-    assert "some_unknown_term" in rejected.read_text()
+    assert "some_unknown_term" not in rejected.read_text()
+
+
+def test_router_output_preserves_variation_id_and_fallback(tmp_path):
+    vcf = tmp_path / "input.vcf"
+    table = tmp_path / "routing.yaml"
+    out = tmp_path / "routed.tsv"
+    vcf.write_text(
+        "##fileformat=VCFv4.2\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        "chr22\t100\tclinvar_100\tA\tC\t.\tPASS\tANN=C|new_term|LOW|GENE1\n",
+        encoding="utf-8",
+    )
+    table.write_text(
+        "classes:\n  - name: missense\n    terms: [missense_variant]\nfallback: unclassified\n",
+        encoding="utf-8",
+    )
+
+    route_vcf(str(vcf), str(table), str(out))
+
+    row = next(csv.DictReader(open(out), delimiter="\t"))
+    assert row["VariationID"] == "clinvar_100"
+    assert row["class"] == "unclassified"
 
 
 def test_multiallelic_record_is_routed_deterministically(tmp_path):

@@ -21,7 +21,7 @@ tools:
     buildver: hg38
   snpeff:
     genome: GRCh38.115       # wahi jo Project-I mein install kiya tha
-    memory: 4g
+    memory: 6g
     command: /home/raushan/miniconda3/envs/variant-ai/bin/snpEff
     config_file: /home/raushan/miniconda3/envs/variant-ai/share/snpeff-5.4.0c-0/snpEff.config
     data_dir: /home/raushan/miniconda3/envs/variant-ai/share/snpeff-5.4.0c-0/data
