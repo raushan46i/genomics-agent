@@ -1,0 +1,6 @@
+name: acmg
+description: Deterministic ACMG evidence scoring and variant review queue
+consumes: [m5_features, m6_metrics, snpeff_vcf]
+produces:
+  acmg_table: acmg_table.tsv
+  review_queue: review_queue.tsv

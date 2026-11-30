@@ -33,3 +33,59 @@ existing: {}
 #  normalise: /home/you/work/chr{chrom}.normalised.vcf.gz
 #  snpeff:    /home/you/work/chr{chrom}.snpeff.vcf.gz
 #  annovar:   /home/you/work/chr{chrom}.hg38_multianno.txt
+
+acmg:
+  model_path: models/m6_without_clinvar.joblib
+  population_af_fields: [AF_EXAC, AF_TGP, AF_ESP]
+  points:
+    very_strong: 8
+    strong: 4
+    moderate: 2
+    supporting: 1
+    standalone_benign: -8
+    strong_benign: -4
+    moderate_benign: -2
+    supporting_benign: -1
+  tier_names:
+    pathogenic: Pathogenic
+    likely_pathogenic: Likely pathogenic
+    vus: VUS
+    likely_benign: Likely benign
+    benign: Benign
+  tier_thresholds:
+    pathogenic_min: 10
+    likely_pathogenic_min: 6
+    likely_pathogenic_max: 9
+    vus_min: 0
+    vus_max: 5
+    likely_benign_min: -6
+    likely_benign_max: -1
+    benign_max: -7
+    boundaries: [10, 6, 0, -1, -6, -7]
+  pvs1:
+    very_strong_impact: HIGH
+    very_strong_consequences: [stop_gained, frameshift_variant]
+    strong_consequences: [splice_acceptor_variant, splice_donor_variant]
+    sensitivity_cap_points: 4
+    label: "auto, not gene-checked"
+  population_evidence:
+    pm2_rare_af_max: 0.0001
+    ba1_af_min_exclusive: 0.05
+    ba1_force_benign: true
+    bs1_af_min_exclusive: 0.01
+  computational:
+    lr_thresholds:
+      supporting: 2.08
+      moderate: 4.33
+      strong: 18.7
+    strength_order: [supporting, moderate, strong]
+    cap_strength: moderate
+  baseline:
+    pathogenic_probability_threshold: 0.5
+  review:
+    boundary_distance_points: 1
+  evaluation:
+    min_test_minority_records: 20
+  bootstrap:
+    seed: 20250308
+    replicates: 1000
