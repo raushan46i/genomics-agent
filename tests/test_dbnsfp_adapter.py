@@ -14,6 +14,7 @@ HEADER = [
     "Chr", "Start", "Ref", "Alt", "VariationID", "SIFT_score", "SIFT_pred",
     "Polyphen2_HDIV_score", "Polyphen2_HDIV_pred",
     "Polyphen2_HVAR_score", "Polyphen2_HVAR_pred", "REVEL_score",
+    "ClinPred_score",
     "CADD_raw", "CADD_phred", "DANN_score",
     "fathmm-MKL_coding_score", "fathmm-MKL_coding_pred",
     "FATHMM_score", "FATHMM_pred",
@@ -50,7 +51,8 @@ def test_variant_key_and_score_extraction(tmp_path):
         "SIFT_score": "0.01", "SIFT_pred": "D",
         "Polyphen2_HDIV_score": "0.91", "Polyphen2_HDIV_pred": "D",
         "Polyphen2_HVAR_score": "0.88", "Polyphen2_HVAR_pred": "D",
-        "REVEL_score": "0.72", "CADD_raw": "2.5", "CADD_phred": "25.4",
+        "REVEL_score": "0.72", "ClinPred_score": "0.82",
+        "CADD_raw": "2.5", "CADD_phred": "25.4",
         "DANN_score": "0.81", "fathmm-MKL_coding_score": "0.93",
         "fathmm-MKL_coding_pred": "D", "FATHMM_score": "0.2", "FATHMM_pred": "T",
     }])
@@ -67,6 +69,7 @@ def test_variant_key_and_score_extraction(tmp_path):
     assert score(rows, "Polyphen2_HDIV_score")["score_value"] == "0.91"
     assert score(rows, "Polyphen2_HVAR_pred")["prediction"] == "D"
     assert score(rows, "REVEL_score")["score_value"] == "0.72"
+    assert score(rows, "ClinPred_score")["score_value"] == "0.82"
     assert score(rows, "CADD_phred")["score_value"] == "25.4"
     assert score(rows, "DANN_score")["score_value"] == "0.81"
     assert score(rows, "fathmm-MKL_coding_score")["score_value"] == "0.93"

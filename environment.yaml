@@ -6,5 +6,6 @@ dependencies:
   - bcftools
   - htslib
   - snpeff
+  - scikit-learn
   - pyyaml
   - pytest

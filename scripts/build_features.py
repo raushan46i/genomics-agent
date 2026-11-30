@@ -13,6 +13,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from core.dbnsfp_adapter import SCORE_FIELDS  # noqa: E402
+from core.m5_model import CALIBRATED_FEATURE_COLUMNS  # noqa: E402
 from core.router_logic import load_table  # noqa: E402
 from tools._resource_common import read_vcf_records  # noqa: E402
 
@@ -57,6 +58,7 @@ FEATURE_COLUMNS = (
     "router_class",
     *PREDICTOR_COLUMNS,
     *MISSING_FLAG_COLUMNS,
+    *CALIBRATED_FEATURE_COLUMNS,
     "label_strict",
     "label_broad",
     "clinvar_review",
@@ -284,6 +286,7 @@ def build_feature_rows(
             "router_class": routed.get(variation_id, ""),
             **scores,
             **missing_flags,
+            **{column: "" for column in CALIBRATED_FEATURE_COLUMNS},
             "label_strict": label.get("label_strict", ""),
             "label_broad": broad_label,
             "clinvar_review": label.get("review", ""),

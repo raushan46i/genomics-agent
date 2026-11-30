@@ -17,6 +17,7 @@ SCORE_FIELDS = (
     ("PolyPhen-2", "Polyphen2_HVAR_score", "numeric", "higher_is_more_deleterious", "score"),
     ("PolyPhen-2", "Polyphen2_HVAR_pred", "categorical", "categorical", "prediction"),
     ("REVEL", "REVEL_score", "numeric", "higher_is_more_deleterious", "score"),
+    ("ClinPred", "ClinPred_score", "numeric", "higher_is_more_deleterious", "score"),
     ("CADD", "CADD_raw", "numeric", "higher_is_more_deleterious", "score"),
     ("CADD", "CADD_phred", "numeric", "higher_is_more_deleterious", "phred"),
     ("DANN", "DANN_score", "numeric", "higher_is_more_deleterious", "score"),
