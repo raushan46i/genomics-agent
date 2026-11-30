@@ -51,17 +51,21 @@ ACMG_COLUMNS = (
     "tier",
     "BA1_forces_benign",
     "PVS1_annotation",
+    "flags",
+    "confidence",
 )
 REVIEW_COLUMNS = (
     "VariationID",
+    "priority",
+    "priority_reasons",
     "model_group",
     "split",
     "total_points",
     "tier",
-    "needs_review",
-    "review_reasons",
+    "confidence",
+    "flags",
+    "evidence",
 )
-EVALUATION_TIERS = ("Pathogenic", "Likely pathogenic", "VUS", "Likely benign", "Benign", "No tier")
 
 
 def _read_tsv(path: str | Path) -> list[dict[str, str]]:
@@ -385,24 +389,149 @@ def review_reasons(
     no_alt: bool,
     config: dict,
 ) -> list[str]:
+    rules = config["review"]["flags"]
     reasons = []
-    if total_points is not None and any(
-        abs(total_points - boundary) <= config["review"]["boundary_distance_points"]
+    boundary_rule = rules["near_tier_boundary"]
+    if boundary_rule["enabled"] and total_points is not None and any(
+        abs(total_points - boundary) <= boundary_rule["distance_points"]
         for boundary in config["tier_thresholds"]["boundaries"]
     ):
         reasons.append("near_tier_boundary")
     evidence_codes = {item["code"] for item in evidence_items}
-    if (
-        "PP3" in evidence_codes and evidence_codes.intersection({"PVS1", "BA1", "BS1"})
-    ) or ("BP4" in evidence_codes and "PVS1" in evidence_codes):
+    conflict_rule = rules["computational_conflict"]
+    has_conflict = any(
+        computational_code in evidence_codes
+        and evidence_codes.intersection(opposing_codes)
+        for computational_code, opposing_codes in conflict_rule["opposing_codes"].items()
+    )
+    if conflict_rule["enabled"] and has_conflict:
         reasons.append("computational_conflict")
-    if not has_predictor_score:
+    if rules["no_predictor_score"]["enabled"] and not has_predictor_score:
         reasons.append("no_predictor_score")
-    if prior_only:
+    if rules["prior_only_group"]["enabled"] and prior_only:
         reasons.append("prior_only_group")
-    if no_alt:
+    if rules["no_alt"]["enabled"] and no_alt:
         reasons.append("no_alt")
     return reasons
+
+
+def confidence_label(
+    evidence_items: list[dict[str, object]],
+    flags: list[str],
+    config: dict,
+) -> str:
+    settings = config["review"]["confidence"]
+    if set(flags).intersection(settings["low_flag_reasons"]):
+        return "low"
+    evidence_types = settings["evidence_types"]
+    directions = settings["evidence_directions"]
+    supporting_types: dict[str, set[str]] = {}
+    for item in evidence_items:
+        code = str(item["code"])
+        direction = directions.get(code)
+        evidence_type = evidence_types.get(code)
+        if direction and evidence_type:
+            supporting_types.setdefault(direction, set()).add(evidence_type)
+    if any(
+        len(types) >= settings["high_min_independent_types"]
+        for types in supporting_types.values()
+    ):
+        return "high"
+    return "medium"
+
+
+def _parse_evidence_items(text: str) -> list[dict[str, object]]:
+    items = []
+    for encoded in text.split("|"):
+        if not encoded:
+            continue
+        code, separator, remainder = encoded.partition(":")
+        points, separator, detail = remainder.partition(":")
+        if not separator:
+            raise ValueError(f"Malformed ACMG evidence item: {encoded}")
+        items.append({"code": code, "points": int(points), "detail": detail})
+    return items
+
+
+def _priority_reasons(
+    row: dict[str, str],
+    evidence_items: list[dict[str, object]],
+    config: dict,
+) -> list[str]:
+    settings = config["review"]["priority_queue"]
+    codes = {str(item["code"]) for item in evidence_items}
+    reasons = []
+    for reason in settings["order"]:
+        criteria = settings["criteria"][reason]
+        kind = criteria["type"]
+        if kind == "flag_present":
+            flags = set(filter(None, row["flags"].split("|")))
+            matches = criteria["flag"] in flags
+        elif kind == "group_with_evidence":
+            matches = (
+                row["model_group"] == criteria["model_group"]
+                and bool(codes.intersection(criteria["evidence_codes"]))
+            )
+        elif kind == "points_near_threshold":
+            points = _number(row.get("total_points"))
+            threshold_values = [
+                config["tier_thresholds"][key]
+                for key in criteria["threshold_keys"]
+            ]
+            matches = (
+                points is not None
+                and len(codes) >= criteria["minimum_evidence_codes"]
+                and any(
+                    abs(points - threshold) <= criteria["distance_points"]
+                    for threshold in threshold_values
+                )
+            )
+        else:
+            raise ValueError(f"Unknown review priority rule type: {kind}")
+        if matches:
+            reasons.append(reason)
+    return reasons
+
+
+def _variation_id_sort_key(variation_id: str) -> tuple[int, int | str]:
+    if variation_id.isdigit():
+        return 0, int(variation_id)
+    return 1, variation_id
+
+
+def build_review_queue(
+    acmg_rows: list[dict[str, str]],
+    config: dict,
+) -> list[dict[str, str]]:
+    settings = config["review"]["priority_queue"]
+    ranked = []
+    for row in acmg_rows:
+        evidence_items = _parse_evidence_items(row["evidence"])
+        reasons = _priority_reasons(row, evidence_items, config)
+        if not reasons:
+            continue
+        first_reason = reasons[0]
+        priority = settings["labels"][first_reason]
+        ranked.append(
+            (
+                settings["order"].index(first_reason),
+                _variation_id_sort_key(row["VariationID"]),
+                {
+                    "VariationID": row["VariationID"],
+                    "priority": priority,
+                    "priority_reasons": "|".join(reasons),
+                    "model_group": row["model_group"],
+                    "split": row["split"],
+                    "total_points": row["total_points"],
+                    "tier": row["tier"],
+                    "confidence": row["confidence"],
+                    "flags": row["flags"],
+                    "evidence": row["evidence"],
+                },
+            )
+        )
+    ranked.sort(key=lambda item: (item[0], item[1]))
+    return [item[2] for item in ranked]
 
 
 def _m6_probabilities(
@@ -817,6 +946,9 @@ def _write_rules_report(path: Path, config: dict) -> None:
     population = config["population_evidence"]
     comp = config["computational"]
     tiers = config["tier_thresholds"]
+    review = config["review"]
+    queue = review["priority_queue"]
+    boundary_rule = queue["criteria"]["tier_boundary_multiple_evidence_codes"]
     lines = [
         "# ACMG evidence rules",
         "",
@@ -866,10 +998,29 @@ def _write_rules_report(path: Path, config: dict) -> None:
         "",
         "## Review queue",
         "",
-        f"All rows are retained in review_queue.tsv; `needs_review` selects flagged rows. Reasons "
-        f"are within {config['review']['boundary_distance_points']} point(s) of a tier boundary, "
-        "conflicting computational evidence, no predictor score, a prior-only group, or no ALT. "
-        "Reason counts can overlap.",
+        "The `flags` column in acmg_table.tsv retains all evidence-review flags. The review_queue.tsv "
+        "contains only high-priority records.",
+        f"- Confidence is low for configured low-confidence flags; high requires at least "
+        f"{review['confidence']['high_min_independent_types']} independent evidence types agreeing. "
+        "A single-code call is medium; conflicting or otherwise nonconcordant multi-code calls "
+        "remain medium unless a low-confidence flag applies.",
+        "- Computational-conflict flags use the configured opposing evidence pairs: "
+        + "; ".join(
+            f"{code} vs {', '.join(opposing)}"
+            for code, opposing in review["flags"]["computational_conflict"][
+                "opposing_codes"
+            ].items()
+        )
+        + ".",
+        f"- Priority rules, in order: computational conflict; "
+        f"{queue['criteria']['loss_of_function_benign_evidence']['model_group']} with any of "
+        f"{', '.join(queue['criteria']['loss_of_function_benign_evidence']['evidence_codes'])}; "
+        f"or a call within {boundary_rule['distance_points']} point(s) of configured thresholds "
+        f"{', '.join(str(tiers[key]) for key in boundary_rule['threshold_keys'])} with at least "
+        f"{boundary_rule['minimum_evidence_codes']} evidence codes.",
+        f"- Priority labels are {', '.join(queue['labels'][name] for name in queue['order'])}. "
+        "Queue reasons can overlap; the queue is sorted by the highest configured priority, then "
+        "VariationID.",
         "",
         "## Circular-evidence exclusion",
         "",
@@ -890,6 +1041,8 @@ def _write_evaluation_report(
     class_predictions: dict[str, int],
     field_counts: dict[str, int],
     af_unique_count: int,
+    acmg_rows: list[dict[str, str]],
+    review_rows: list[dict[str, str]],
     review_counts: Counter,
     sensitivity_counts: list[dict[str, str]],
     sensitivity_accuracy: dict[str, str],
@@ -983,15 +1136,104 @@ def _write_evaluation_report(
         )
 
     reason_rows = [
-        {"reason": reason, "records": str(review_counts[reason])}
-        for reason in (
-            "near_tier_boundary",
-            "computational_conflict",
-            "no_predictor_score",
-            "prior_only_group",
-            "no_alt",
-        )
+        {
+            "reason": reason,
+            "records": str(review_counts[reason]),
+            "percent": f"{100 * review_counts[reason] / len(acmg_rows):.4f}"
+            if acmg_rows
+            else "NA",
+        }
+        for reason in config["review"]["flags"]
     ]
+    evidence_codes = ("PVS1", "PM2", "PP3", "BP4", "BS1", "BA1")
+    evidence_sets = {
+        row["VariationID"]: {
+            str(item["code"])
+            for item in _parse_evidence_items(row["evidence"])
+        }
+        for row in acmg_rows
+    }
+    test_ids = {
+        row["VariationID"] for row in acmg_rows if row["split"] == "test"
+    }
+    evidence_usage = [
+        {
+            "code": code,
+            "all": str(sum(code in codes for codes in evidence_sets.values())),
+            "test": str(
+                sum(code in evidence_sets[variation_id] for variation_id in test_ids)
+            ),
+        }
+        for code in evidence_codes
+    ]
+    pm2_ids = {
+        variation_id
+        for variation_id, codes in evidence_sets.items()
+        if "PM2" in codes
+    }
+    pm2_absent_ids = {
+        row["VariationID"]
+        for row in acmg_rows
+        if "PM2" in evidence_sets[row["VariationID"]]
+        and all(not row.get(field, "").strip() for field in config["population_af_fields"])
+    }
+    test_pm2_ids = pm2_ids.intersection(test_ids)
+    test_pm2_absent_ids = pm2_absent_ids.intersection(test_ids)
+    queue_reason_counts = Counter(
+        reason
+        for row in review_rows
+        for reason in filter(None, row["priority_reasons"].split("|"))
+    )
+    queue_reason_rows = [
+        {
+            "reason": reason,
+            "priority": config["review"]["priority_queue"]["labels"][reason],
+            "records": str(queue_reason_counts[reason]),
+            "percent": f"{100 * queue_reason_counts[reason] / len(acmg_rows):.4f}"
+            if acmg_rows
+            else "NA",
+        }
+        for reason in config["review"]["priority_queue"]["order"]
+    ]
+    tier_labels = [
+        config["tier_names"][key]
+        for key in ("pathogenic", "likely_pathogenic", "vus", "likely_benign", "benign")
+    ] + ["No tier"]
+    queue_tier_counts = Counter(row["tier"] or "No tier" for row in review_rows)
+    queue_tier_rows = [
+        {
+            "tier": tier,
+            "records": str(queue_tier_counts[tier]),
+            "percent": f"{100 * queue_tier_counts[tier] / len(acmg_rows):.4f}"
+            if acmg_rows
+            else "NA",
+        }
+        for tier in tier_labels
+    ]
+    queue_fraction = len(review_rows) / len(acmg_rows) if acmg_rows else 0.0
+    queue_warning_fraction = config["review"]["priority_queue"]["report_warning_fraction"]
+    if queue_fraction > queue_warning_fraction:
+        priority_order = config["review"]["priority_queue"]["order"]
+        queue_driver = max(priority_order, key=lambda reason: queue_reason_counts[reason])
+        queue_note = (
+            f"The high-priority queue is above the configured "
+            f"{100 * queue_warning_fraction:.2f}% warning level: {len(review_rows)} / "
+            f"{len(acmg_rows)} records ({100 * queue_fraction:.4f}%). The largest overlapping "
+            f"reason is `{queue_driver}` with {queue_reason_counts[queue_driver]} records "
+            f"({100 * queue_reason_counts[queue_driver] / len(acmg_rows):.4f}% of all records)."
+        )
+    else:
+        queue_note = (
+            f"The high-priority queue contains {len(review_rows)} / {len(acmg_rows)} records "
+            f"({100 * queue_fraction:.4f}%), not above the configured "
+            f"{100 * queue_warning_fraction:.2f}% warning level."
+        )
+    pm2_absent_share = 100 * len(pm2_absent_ids) / len(acmg_rows) if acmg_rows else 0.0
+    pm2_absent_of_pm2 = 100 * len(pm2_absent_ids) / len(pm2_ids) if pm2_ids else 0.0
+    test_pm2_absent_share = 100 * len(test_pm2_absent_ids) / len(test_ids) if test_ids else 0.0
+    test_pm2_absent_of_pm2 = (
+        100 * len(test_pm2_absent_ids) / len(test_pm2_ids) if test_pm2_ids else 0.0
+    )
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [
@@ -1011,6 +1253,21 @@ def _write_evaluation_report(
         "| INFO field | Records with AF |",
         "| --- | ---: |",
         *[f"| {field} | {count} |" for field, count in field_counts.items()],
+        "",
+        "## Evidence-code usage",
+        "",
+        "| Evidence code | All records | Test split |",
+        "| --- | ---: | ---: |",
+        *[
+            f"| {row['code']} | {row['all']} | {row['test']} |"
+            for row in evidence_usage
+        ],
+        "",
+        f"PM2 was applied because all configured AF fields were absent for "
+        f"{len(pm2_absent_ids)} / {len(acmg_rows)} records ({pm2_absent_share:.4f}% of all "
+        f"records; {pm2_absent_of_pm2:.4f}% of PM2 calls). In the test split, this was "
+        f"{len(test_pm2_absent_ids)} / {len(test_ids)} records ({test_pm2_absent_share:.4f}%; "
+        f"{test_pm2_absent_of_pm2:.4f}% of test PM2 calls).",
         "",
         "## Overall test-set tier counts",
         "",
@@ -1121,13 +1378,38 @@ def _write_evaluation_report(
         f"paired change: {sensitivity_accuracy['delta_capped_minus_default']} "
         f"(95% CI {sensitivity_accuracy['delta_ci95']}).",
         "",
-        "## Review queue counts",
+        "## Current flag counts",
         "",
-        "Counts are across all feature-table records, and reasons can overlap.",
+        "These flags remain in acmg_table.tsv; counts can overlap.",
         "",
-        "| Reason | Records |",
-        "| --- | ---: |",
-        *[f"| {row['reason']} | {row['records']} |" for row in reason_rows],
+        "| Flag | Records | Percent of all records |",
+        "| --- | ---: | ---: |",
+        *[
+            f"| {row['reason']} | {row['records']} | {row['percent']}% |"
+            for row in reason_rows
+        ],
+        "",
+        "## High-priority review queue",
+        "",
+        f"- Queue size: {len(review_rows)} / {len(acmg_rows)} records "
+        f"({100 * queue_fraction:.4f}%).",
+        f"- {queue_note}",
+        "- Per-reason counts overlap when a record matches multiple priority rules; percentages "
+        "use all feature-table records as the denominator.",
+        "",
+        "| Priority reason | Priority | Records | Percent of all records |",
+        "| --- | --- | ---: | ---: |",
+        *[
+            f"| {row['reason']} | {row['priority']} | {row['records']} | {row['percent']}% |"
+            for row in queue_reason_rows
+        ],
+        "",
+        "| Tier | Queued records | Percent of all records |",
+        "| --- | ---: | ---: |",
+        *[
+            f"| {row['tier']} | {row['records']} | {row['percent']}% |"
+            for row in queue_tier_rows
+        ],
         "",
         "See [acmg_rules.md](./acmg_rules.md) for rule definitions and configured values.",
         "",
@@ -1178,7 +1460,6 @@ def run(inputs, out_dir, params):
         prior_rates[group] = sum(row["label_broad"] == "1" for row in group_train) / len(group_train)
 
     acmg_rows = []
-    review_rows = []
     review_counts = Counter()
     evaluation_records = []
     sensitivity_records = []
@@ -1232,6 +1513,9 @@ def run(inputs, out_dir, params):
             row["alt"] in {"", "."},
             acmg_config,
         )
+        confidence = confidence_label(
+            scored["evidence_items"], reasons, acmg_config
+        )
         for reason in reasons:
             review_counts[reason] += 1
 
@@ -1277,19 +1561,8 @@ def run(inputs, out_dir, params):
                 "tier": scored["tier"],
                 "BA1_forces_benign": str(int(scored["ba1_forces_benign"])),
                 "PVS1_annotation": scored["pvs1_annotation"],
-            }
-        )
-        review_rows.append(
-            {
-                "VariationID": variation_id,
-                "model_group": group,
-                "split": row["split"],
-                "total_points": (
-                    "" if scored["total_points"] is None else str(scored["total_points"])
-                ),
-                "tier": scored["tier"],
-                "needs_review": str(int(bool(reasons))),
-                "review_reasons": "|".join(reasons),
+                "flags": "|".join(reasons),
+                "confidence": confidence,
             }
         )
 
@@ -1315,6 +1588,7 @@ def run(inputs, out_dir, params):
                 }
             )
 
+    review_rows = build_review_queue(acmg_rows, acmg_config)
     class_predictions = {
         str(record["VariationID"]): int(
             prior_rates.get(record["model_group"], 0.0)
@@ -1345,6 +1619,8 @@ def run(inputs, out_dir, params):
         class_predictions,
         af_counts,
         len(af_by_id),
+        acmg_rows,
+        review_rows,
         review_counts,
         sensitivity_counts,
         sensitivity_accuracy,
@@ -1352,6 +1628,7 @@ def run(inputs, out_dir, params):
     )
     print(
         f"ACMG records={len(acmg_rows)}; test labelled={len(evaluation_records)}; "
+        f"priority queue={len(review_rows)}; "
         f"prior-only groups={','.join(sorted(prior_only_groups))}"
     )
     print(

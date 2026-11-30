@@ -15,6 +15,19 @@ Distinct VariationIDs in the AF VCF: 95319. Each field count is the number of di
 | AF_TGP | 10685 |
 | AF_ESP | 9622 |
 
+## Evidence-code usage
+
+| Evidence code | All records | Test split |
+| --- | ---: | ---: |
+| PVS1 | 7632 | 1618 |
+| PM2 | 81497 | 10103 |
+| PP3 | 12000 | 802 |
+| BP4 | 45016 | 2122 |
+| BS1 | 1331 | 3 |
+| BA1 | 1981 | 6 |
+
+PM2 was applied because all configured AF fields were absent for 68740 / 95318 records (72.1165% of all records; 84.3467% of PM2 calls). In the test split, this was 9238 / 10417 records (88.6820%; 91.4382% of test PM2 calls).
+
 ## Overall test-set tier counts
 
 | Tier | Records | 95% CI |
@@ -137,16 +150,37 @@ PVS1 points are capped at 4 in this run; all other evidence and thresholds are u
 - Default non-VUS coverage: 34.7125%; PVS1-capped coverage: 25.9480%.
 - Default non-VUS accuracy: 0.9887 (95% CI [0.9853, 0.9923]); PVS1-capped accuracy: 0.9911 (95% CI [0.9874, 0.9945]); paired change: 0.0024 (95% CI [0.0000, 0.0048]).
 
-## Review queue counts
+## Current flag counts
 
-Counts are across all feature-table records, and reasons can overlap.
+These flags remain in acmg_table.tsv; counts can overlap.
 
-| Reason | Records |
-| --- | ---: |
-| near_tier_boundary | 86025 |
-| computational_conflict | 4251 |
-| no_predictor_score | 4868 |
-| prior_only_group | 28738 |
-| no_alt | 46 |
+| Flag | Records | Percent of all records |
+| --- | ---: | ---: |
+| near_tier_boundary | 86025 | 90.2505% |
+| computational_conflict | 4251 | 4.4598% |
+| no_predictor_score | 4868 | 5.1071% |
+| prior_only_group | 28738 | 30.1496% |
+| no_alt | 46 | 0.0483% |
+
+## High-priority review queue
+
+- Queue size: 7710 / 95318 records (8.0887%).
+- The high-priority queue is above the configured 5.00% warning level: 7710 / 95318 records (8.0887%). The largest overlapping reason is `tier_boundary_multiple_evidence_codes` with 5556 records (5.8289% of all records).
+- Per-reason counts overlap when a record matches multiple priority rules; percentages use all feature-table records as the denominator.
+
+| Priority reason | Priority | Records | Percent of all records |
+| --- | --- | ---: | ---: |
+| computational_conflict | P1 | 4251 | 4.4598% |
+| loss_of_function_benign_evidence | P2 | 215 | 0.2256% |
+| tier_boundary_multiple_evidence_codes | P3 | 5556 | 5.8289% |
+
+| Tier | Queued records | Percent of all records |
+| --- | ---: | ---: |
+| Pathogenic | 2120 | 2.2241% |
+| Likely pathogenic | 5191 | 5.4460% |
+| VUS | 112 | 0.1175% |
+| Likely benign | 276 | 0.2896% |
+| Benign | 11 | 0.0115% |
+| No tier | 0 | 0.0000% |
 
 See [acmg_rules.md](./acmg_rules.md) for rule definitions and configured values.

@@ -83,9 +83,76 @@ acmg:
   baseline:
     pathogenic_probability_threshold: 0.5
   review:
-    boundary_distance_points: 1
+    flags:
+      near_tier_boundary:
+        enabled: true
+        distance_points: 1
+      computational_conflict:
+        enabled: true
+        opposing_codes:
+          PP3: [PVS1, BA1, BS1]
+          BP4: [PVS1]
+      no_predictor_score:
+        enabled: true
+      prior_only_group:
+        enabled: true
+      no_alt:
+        enabled: true
+    confidence:
+      low_flag_reasons: [prior_only_group, no_predictor_score, no_alt]
+      high_min_independent_types: 2
+      evidence_types:
+        PVS1: functional
+        PM2: population
+        PP3: computational
+        BP4: computational
+        BS1: population
+        BA1: population
+      evidence_directions:
+        PVS1: pathogenic
+        PM2: pathogenic
+        PP3: pathogenic
+        BP4: benign
+        BS1: benign
+        BA1: benign
+    priority_queue:
+      order:
+        - computational_conflict
+        - loss_of_function_benign_evidence
+        - tier_boundary_multiple_evidence_codes
+      labels:
+        computational_conflict: P1
+        loss_of_function_benign_evidence: P2
+        tier_boundary_multiple_evidence_codes: P3
+      criteria:
+        computational_conflict:
+          type: flag_present
+          flag: computational_conflict
+        loss_of_function_benign_evidence:
+          type: group_with_evidence
+          model_group: loss_of_function
+          evidence_codes: [BP4, BS1, BA1]
+        tier_boundary_multiple_evidence_codes:
+          type: points_near_threshold
+          threshold_keys: [pathogenic_min, benign_max]
+          distance_points: 1
+          minimum_evidence_codes: 2
+      report_warning_fraction: 0.05
   evaluation:
     min_test_minority_records: 20
   bootstrap:
     seed: 20250308
     replicates: 1000
+
+report:
+  variation_ids: []
+  default_review_queue_limit: 20
+  include_one_example_per_tier: true
+  disclaimer: "Research use only, not for clinical decisions; PVS1 is auto-assigned and not gene-checked; PM2 on absent AF is weak."
+  evidence_sentences:
+    PVS1: "A loss-of-function consequence supports pathogenicity; this rule is automatic and not gene-checked."
+    PM2: "Population frequency is absent or rare; absent frequency is weak evidence."
+    PP3: "The calibrated M6 model likelihood ratio supports pathogenicity."
+    BP4: "The calibrated M6 model inverse likelihood ratio supports benignity."
+    BS1: "The population frequency exceeds the configured strong-benign threshold."
+    BA1: "The population frequency exceeds the configured stand-alone benign threshold."

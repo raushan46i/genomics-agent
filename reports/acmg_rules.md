@@ -20,7 +20,11 @@ This tool produces deterministic evidence calls from SnpEff annotations, populat
 
 ## Review queue
 
-All rows are retained in review_queue.tsv; `needs_review` selects flagged rows. Reasons are within 1 point(s) of a tier boundary, conflicting computational evidence, no predictor score, a prior-only group, or no ALT. Reason counts can overlap.
+The `flags` column in acmg_table.tsv retains all evidence-review flags. The review_queue.tsv contains only high-priority records.
+- Confidence is low for configured low-confidence flags; high requires at least 2 independent evidence types agreeing. A single-code call is medium; conflicting or otherwise nonconcordant multi-code calls remain medium unless a low-confidence flag applies.
+- Computational-conflict flags use the configured opposing evidence pairs: PP3 vs PVS1, BA1, BS1; BP4 vs PVS1.
+- Priority rules, in order: computational conflict; loss_of_function with any of BP4, BS1, BA1; or a call within 1 point(s) of configured thresholds 10, -7 with at least 2 evidence codes.
+- Priority labels are P1, P2, P3. Queue reasons can overlap; the queue is sorted by the highest configured priority, then VariationID.
 
 ## Circular-evidence exclusion
 

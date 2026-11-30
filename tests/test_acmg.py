@@ -1,63 +1,22 @@
+import re
+from pathlib import Path
+
 import numpy as np
+import yaml
 
 from core.m5_model import _prior_only_groups
 from tools.acmg.run import (
     _m6_probabilities,
+    build_review_queue,
+    confidence_label,
     review_reasons,
     score_variant,
 )
+from tools.report.run import render_variant_page
 
 
-CONFIG = {
-    "population_af_fields": ["AF_EXAC", "AF_TGP", "AF_ESP"],
-    "points": {
-        "very_strong": 8,
-        "strong": 4,
-        "moderate": 2,
-        "supporting": 1,
-        "standalone_benign": -8,
-        "strong_benign": -4,
-        "moderate_benign": -2,
-        "supporting_benign": -1,
-    },
-    "tier_names": {
-        "pathogenic": "Pathogenic",
-        "likely_pathogenic": "Likely pathogenic",
-        "vus": "VUS",
-        "likely_benign": "Likely benign",
-        "benign": "Benign",
-    },
-    "tier_thresholds": {
-        "pathogenic_min": 10,
-        "likely_pathogenic_min": 6,
-        "likely_pathogenic_max": 9,
-        "vus_min": 0,
-        "vus_max": 5,
-        "likely_benign_min": -6,
-        "likely_benign_max": -1,
-        "benign_max": -7,
-        "boundaries": [10, 6, 0, -1, -6, -7],
-    },
-    "pvs1": {
-        "very_strong_impact": "HIGH",
-        "very_strong_consequences": ["stop_gained", "frameshift_variant"],
-        "strong_consequences": ["splice_acceptor_variant", "splice_donor_variant"],
-        "label": "auto, not gene-checked",
-        "sensitivity_cap_points": 4,
-    },
-    "population_evidence": {
-        "pm2_rare_af_max": 0.0001,
-        "ba1_af_min_exclusive": 0.05,
-        "ba1_force_benign": True,
-        "bs1_af_min_exclusive": 0.01,
-    },
-    "computational": {
-        "lr_thresholds": {"supporting": 2.08, "moderate": 4.33, "strong": 18.7},
-        "strength_order": ["supporting", "moderate", "strong"],
-        "cap_strength": "moderate",
-    },
-    "review": {"boundary_distance_points": 1},
-}
+REPO_ROOT = Path(__file__).resolve().parents[1]
+CONFIG = yaml.safe_load((REPO_ROOT / "config.yaml").read_text())["acmg"]
 
 
 def _row(variation_id="1", alt="A"):
@@ -198,3 +157,131 @@ def test_clinvar_assertion_fields_do_not_change_evidence():
     )
 
     assert with_assertions == baseline
+
+
+def test_review_queue_only_contains_configured_priority_rules_in_priority_order():
+    priority_config = CONFIG["review"]["priority_queue"]
+    boundary_rule = priority_config["criteria"][
+        "tier_boundary_multiple_evidence_codes"
+    ]
+    boundary = CONFIG["tier_thresholds"][boundary_rule["threshold_keys"][0]]
+    rows = [
+        {
+            "VariationID": "30",
+            "model_group": "missense",
+            "split": "test",
+            "total_points": "2",
+            "tier": "VUS",
+            "confidence": "medium",
+            "flags": "computational_conflict",
+            "evidence": "PP3:2:computational|BS1:-4:population",
+        },
+        {
+            "VariationID": "20",
+            "model_group": "loss_of_function",
+            "split": "test",
+            "total_points": "-4",
+            "tier": "Likely benign",
+            "confidence": "medium",
+            "flags": "",
+            "evidence": "BS1:-4:population",
+        },
+        {
+            "VariationID": "10",
+            "model_group": "missense",
+            "split": "test",
+            "total_points": str(boundary),
+            "tier": "Pathogenic",
+            "confidence": "high",
+            "flags": "near_tier_boundary",
+            "evidence": "PVS1:8:functional|PM2:1:population",
+        },
+        {
+            "VariationID": "5",
+            "model_group": "missense",
+            "split": "test",
+            "total_points": str(boundary),
+            "tier": "Pathogenic",
+            "confidence": "medium",
+            "flags": "near_tier_boundary",
+            "evidence": "PVS1:8:functional",
+        },
+    ]
+
+    queue = build_review_queue(rows, CONFIG)
+
+    assert [row["VariationID"] for row in queue] == ["30", "20", "10"]
+    assert [row["priority"] for row in queue] == [
+        priority_config["labels"][reason]
+        for reason in priority_config["order"]
+    ]
+    assert queue[0]["priority_reasons"] == "computational_conflict"
+
+
+def test_confidence_uses_priorities_and_independent_evidence_types():
+    high_evidence = [
+        {"code": "PVS1", "points": 8},
+        {"code": "PM2", "points": 1},
+    ]
+    assert confidence_label(high_evidence, [], CONFIG) == "high"
+    assert confidence_label(high_evidence, ["no_predictor_score"], CONFIG) == "low"
+    assert confidence_label([{"code": "PVS1", "points": 8}], [], CONFIG) == "medium"
+
+
+def test_computational_conflict_uses_configured_opposing_evidence_pairs():
+    pp3_bs1 = review_reasons(
+        2,
+        [{"code": "PP3"}, {"code": "BS1"}],
+        True,
+        False,
+        False,
+        CONFIG,
+    )
+    bp4_pm2 = review_reasons(
+        2,
+        [{"code": "BP4"}, {"code": "PM2"}],
+        True,
+        False,
+        False,
+        CONFIG,
+    )
+
+    assert "computational_conflict" in pp3_bs1
+    assert "computational_conflict" not in bp4_pm2
+
+
+def test_variant_report_includes_the_configured_disclaimer():
+    full_config = yaml.safe_load((REPO_ROOT / "config.yaml").read_text())
+    acmg_row = {
+        "VariationID": "1",
+        "chrom": "22",
+        "pos": "1",
+        "ref": "A",
+        "alt": "C",
+        "tier": "VUS",
+        "total_points": "1",
+        "flags": "",
+        "confidence": "medium",
+        "evidence": "PM2:1:rare population AF",
+        "AF_EXAC": "",
+        "AF_TGP": "",
+        "AF_ESP": "",
+        "AF_max": "",
+    }
+    feature_row = {
+        "router_class": "missense",
+        "alt": "C",
+    }
+
+    page = render_variant_page(acmg_row, feature_row, "GENE", full_config)
+
+    assert full_config["report"]["disclaimer"] in page
+
+
+def test_cohort_template_has_no_hard_coded_numbers():
+    template = (
+        REPO_ROOT / "tools" / "report" / "templates" / "cohort.html"
+    ).read_text(encoding="utf-8")
+
+    text_content = re.sub(r"<[^>]*>", "", template)
+    assert re.search(r"\d", text_content) is None
