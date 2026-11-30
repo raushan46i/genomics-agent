@@ -1,0 +1,6 @@
+name: dbscsnv
+description: dbscSNV11 splice-site scores for hg38 chr22 SNVs
+consumes: [normalised_vcf]
+produces:
+  dbscsnv_table: dbscsnv_scores.tsv
+  dbscsnv_no_alt: dbscsnv.no_alt.tsv

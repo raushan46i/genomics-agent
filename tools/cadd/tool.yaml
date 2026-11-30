@@ -1,0 +1,6 @@
+name: cadd
+description: CADD v1.7 scores for the hg38 chr22 SNV and gnomAD indel slices
+consumes: [normalised_vcf]
+produces:
+  cadd_table: cadd_scores.tsv
+  cadd_no_alt: cadd.no_alt.tsv

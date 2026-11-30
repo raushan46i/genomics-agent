@@ -1,0 +1,6 @@
+name: alphamissense
+description: AlphaMissense hg38 canonical-transcript missense predictions for chr22
+consumes: [normalised_vcf]
+produces:
+  alphamissense_table: alphamissense_scores.tsv
+  alphamissense_no_alt: alphamissense.no_alt.tsv
