@@ -1,0 +1,42 @@
+resources:
+  - name: cadd_grch38_snvs
+    version: "1.7"
+    url: "https://krishna.gs.washington.edu/download/CADD/v1.7/GRCh38/whole_genome_SNVs.tsv.gz"
+    source_file_size_bytes: 87473403655
+    chr22_file: "resources/cadd/CADD_v1.7_GRCh38_SNV_chr22.tsv.gz"
+    chr22_file_size_bytes: 1063329775
+    chr22_rows: 117479331
+    date_downloaded: "2026-11-30"
+    chr22_sha256: "1a9146ac49b8537b533815be1208d517f87f19c52cf546811bd0d1f81cd80af6"
+
+  - name: cadd_grch38_indels
+    version: "1.7, gnomAD genomes r4.0 indels"
+    url: "https://krishna.gs.washington.edu/download/CADD/v1.7/GRCh38/gnomad.genomes.r4.0.indel.tsv.gz"
+    source_file_size_bytes: 1257151321
+    chr22_file: "resources/cadd/CADD_v1.7_GRCh38_indel_chr22.tsv.gz"
+    chr22_file_size_bytes: 18949496
+    chr22_rows: 1691368
+    date_downloaded: "2026-11-30"
+    chr22_sha256: "b4d68a4cc096a4932e80d83ff9e5e36058893026379ef7373b527d4f91c98e16"
+
+  - name: alphamissense_hg38
+    version: "2023-09-19"
+    url: "https://zenodo.org/api/records/8208688/files/AlphaMissense_hg38.tsv.gz/content"
+    source_file_size_bytes: 642961469
+    chr22_file: "resources/alphamissense/AlphaMissense_hg38_chr22.tsv.gz"
+    chr22_file_size_bytes: 13008549
+    chr22_rows: 1481489
+    date_downloaded: "2026-11-30"
+    chr22_sha256: "726a80fc6a1e865750c86f177c6e3f77908d58f502cf9c65529e2f1db3bea763"
+
+  - name: dbscsnv11_hg38
+    version: "11"
+    url: "http://www.openbioinformatics.org/annovar/download/hg38_avdblist.txt.gz"
+    catalog_file: "hg38_dbscsnv11.txt.gz"
+    catalog_compressed_size_bytes: 95748552
+    downloaded_uncompressed_size_bytes: 562835991
+    chr22_file: "resources/dbscsnv/dbscSNV11_hg38_chr22.tsv.gz"
+    chr22_file_size_bytes: 1996392
+    chr22_rows: 319044
+    date_downloaded: "2026-11-30"
+    chr22_sha256: "9510496a94bcdcd5ef113c61802e34d1753dcd7011566b47e80f696723c63fd8"
