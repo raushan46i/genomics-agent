@@ -1,5 +1,5 @@
 name: alphamissense
-description: AlphaMissense hg38 canonical-transcript missense predictions for chr22
+description: AlphaMissense hg38 predictions; highest transcript am_pathogenicity per VariationID
 consumes: [normalised_vcf]
 produces:
   alphamissense_table: alphamissense_scores.tsv

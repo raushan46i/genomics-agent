@@ -32,6 +32,22 @@ def _key(chrom: str, pos: str, ref: str, alt: str) -> tuple[str, str, str, str]:
     return chrom, pos, ref, alt
 
 
+def _select_prediction(matches: list[dict[str, str]]) -> dict[str, str]:
+    scored = [row for row in matches if has_numeric_value(row["am_pathogenicity"])]
+    candidates = scored or matches
+    return min(
+        candidates,
+        key=lambda row: (
+            -float(row["am_pathogenicity"])
+            if has_numeric_value(row["am_pathogenicity"])
+            else 0.0,
+            row["transcript_id"],
+            row["protein_variant"],
+            row["am_class"],
+        ),
+    )
+
+
 def run(inputs, out_dir, params):
     repo_root = Path(__file__).resolve().parents[2]
     resource = (
@@ -67,6 +83,8 @@ def run(inputs, out_dir, params):
     counts = Counter()
     scored_ids: set[str] = set()
     multi_transcript_ids: set[str] = set()
+    multi_transcript_distinct_score_ids: set[str] = set()
+    max_above_first_score_ids: set[str] = set()
     for record in records:
         counts["input_records"] += 1
         if record["alt"] == ".":
@@ -90,6 +108,20 @@ def run(inputs, out_dir, params):
 
         if len(matches_for_variant) > 1:
             multi_transcript_ids.add(record["VariationID"])
+            numeric_scores = [
+                float(row["am_pathogenicity"])
+                for row in matches_for_variant
+                if has_numeric_value(row["am_pathogenicity"])
+            ]
+            if len(set(numeric_scores)) > 1:
+                multi_transcript_distinct_score_ids.add(record["VariationID"])
+            if (
+                numeric_scores
+                and has_numeric_value(matches_for_variant[0]["am_pathogenicity"])
+                and max(numeric_scores)
+                > float(matches_for_variant[0]["am_pathogenicity"])
+            ):
+                max_above_first_score_ids.add(record["VariationID"])
         if not matches_for_variant:
             output_rows.append(
                 {
@@ -104,29 +136,34 @@ def run(inputs, out_dir, params):
             )
             continue
 
-        for match in matches_for_variant:
-            available = has_numeric_value(match["am_pathogenicity"])
-            if available:
-                scored_ids.add(record["VariationID"])
-                counts["scored_rows"] += 1
-            output_rows.append(
-                {
-                    **record,
-                    **match,
-                    "available": str(available).lower(),
-                    "missing_reason": "" if available else "missing_numeric_score",
-                }
-            )
+        match = _select_prediction(matches_for_variant)
+        available = has_numeric_value(match["am_pathogenicity"])
+        if available:
+            scored_ids.add(record["VariationID"])
+        output_rows.append(
+            {
+                **record,
+                **match,
+                "available": str(available).lower(),
+                "missing_reason": "" if available else "missing_numeric_score",
+            }
+        )
 
     counts["scored_variation_ids"] = len(scored_ids)
     counts["multiple_transcript_ids"] = len(multi_transcript_ids)
+    counts["multi_transcript_distinct_score_ids"] = len(
+        multi_transcript_distinct_score_ids
+    )
+    counts["max_above_first_score_ids"] = len(max_above_first_score_ids)
     output = Path(out_dir) / "alphamissense_scores.tsv"
     no_alt_log = Path(out_dir) / "alphamissense.no_alt.tsv"
     write_tsv(output, COLUMNS, output_rows)
     write_no_alt_log(no_alt_log, records)
     print(
         "[alphamissense] input={input_records} scored_variation_ids={scored_variation_ids} "
-        "scored_rows={scored_rows} multiple_transcript_ids={multiple_transcript_ids} "
+        "multiple_transcript_ids={multiple_transcript_ids} "
+        "multi_transcript_distinct_score_ids={multi_transcript_distinct_score_ids} "
+        "max_above_first_score_ids={max_above_first_score_ids} "
         "no_alt={no_alt}".format(**counts)
     )
     return {

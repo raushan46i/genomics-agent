@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from core import registry
+from tools.alphamissense.run import _select_prediction
 from tools._resource_common import iter_tabix_rows, read_vcf_records
 
 
@@ -46,6 +47,34 @@ def test_read_vcf_records_preserves_variation_id_and_no_alt(tmp_path):
             "alt": ".",
         },
     ]
+
+
+def test_alphamissense_selects_highest_score_with_stable_tie_break():
+    predictions = [
+        {
+            "transcript_id": "ENST2",
+            "protein_variant": "A2V",
+            "am_pathogenicity": "0.91",
+            "am_class": "likely_pathogenic",
+        },
+        {
+            "transcript_id": "ENST1",
+            "protein_variant": "A1V",
+            "am_pathogenicity": "0.91",
+            "am_class": "likely_pathogenic",
+        },
+        {
+            "transcript_id": "ENST3",
+            "protein_variant": "A3V",
+            "am_pathogenicity": "0.44",
+            "am_class": "ambiguous",
+        },
+    ]
+
+    selected = _select_prediction(predictions)
+
+    assert selected["transcript_id"] == "ENST1"
+    assert selected["am_pathogenicity"] == "0.91"
 
 
 def test_iter_tabix_rows_queries_only_requested_positions(tmp_path, monkeypatch):
