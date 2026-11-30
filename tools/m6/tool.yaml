@@ -1,0 +1,5 @@
+name: m6
+description: Train-only LightGBM fusion with OOF calibration and held-out evaluation
+consumes: [m5_features]
+produces:
+  m6_metrics: m6_metrics.tsv

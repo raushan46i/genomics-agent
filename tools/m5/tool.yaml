@@ -3,4 +3,3 @@ description: Train-only score harmonisation, calibration, and baseline evaluatio
 consumes: [normalised_vcf, routed_tsv, dbnsfp_scores, cadd_table, alphamissense_table, dbscsnv_table]
 produces:
   m5_features: calibrated_features.tsv
-  m5_metrics: evaluation_metrics.tsv

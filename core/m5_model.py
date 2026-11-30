@@ -40,6 +40,7 @@ PREDICTORS = (
 CALIBRATED_FEATURE_COLUMNS = tuple(f"cal_{item.name}" for item in PREDICTORS)
 MODEL_ONLY_OTHER = {"structural", "inframe_indel", "intergenic", "unclassified"}
 MIN_CALIBRATION_RECORDS = 100
+MIN_PATHOGENIC_RECORDS = 30
 CLINVAR_DEPENDENT_PREDICTORS = {"clinpred", "alphamissense"}
 
 
@@ -79,10 +80,36 @@ def _rank_transform(value: float, direction: str, training_values: list[float]) 
     return min(1.0, max(0.0, rank / (len(training_values) - 1)))
 
 
-def _auc(labels: list[int], scores: list[float]) -> float | None:
+def _auc(labels: list[int], scores: list[float | None]) -> float | None:
     if len(set(labels)) < 2:
         return None
-    return float(roc_auc_score(labels, scores))
+    if not any(score is None for score in scores):
+        return float(roc_auc_score(labels, scores))
+
+    positive = sum(label == 1 for label in labels)
+    negative = sum(label == 0 for label in labels)
+    scored = [
+        (label, score)
+        for label, score in zip(labels, scores)
+        if score is not None
+    ]
+    scored_positive = sum(label == 1 for label, _score in scored)
+    scored_negative = sum(label == 0 for label, _score in scored)
+    scored_pairs = scored_positive * scored_negative
+    scored_auc = (
+        float(
+            roc_auc_score(
+                [label for label, _score in scored],
+                [score for _label, score in scored],
+            )
+        )
+        if scored_pairs
+        else 0.5
+    )
+    total_pairs = positive * negative
+    return (
+        scored_auc * scored_pairs + 0.5 * (total_pairs - scored_pairs)
+    ) / total_pairs
 
 
 def _mcc(labels: list[int], predictions: list[int]) -> float:
@@ -126,7 +153,7 @@ def _bootstrap_intervals(
     if not labels:
         return {"accuracy": "NA", "mcc": "NA", "auc": "NA"}
     labels_array = np.asarray(labels, dtype=np.int8)
-    scores_array = np.asarray(scores, dtype=float)
+    scores_array = np.asarray(scores, dtype=object)
     predictions_array = np.asarray(predictions, dtype=np.int8)
     class_indices = [
         np.flatnonzero(labels_array == label)
@@ -175,6 +202,7 @@ def _bootstrap_intervals(
 def _fit_group_calibrators(
     rows: list[dict[str, str]],
     group_names: list[str],
+    prior_only_groups: set[str],
 ) -> tuple[
     dict[tuple[str, str], IsotonicRegression],
     dict[str, list[float]],
@@ -207,7 +235,9 @@ def _fit_group_calibrators(
             scored = [(row, score) for row, score in scored if score is not None]
             count = len(scored)
             status = "fit"
-            if count < MIN_CALIBRATION_RECORDS:
+            if group in prior_only_groups:
+                status = "prior_only"
+            elif count < MIN_CALIBRATION_RECORDS:
                 status = "skipped_lt100"
             else:
                 training_values = rank_values[predictor.name]
@@ -252,9 +282,9 @@ def _calibrated_value(
     return float(model.predict([ranked])[0])
 
 
-def _train_majorities(
+def _train_priors(
     rows: list[dict[str, str]], group_names: list[str]
-) -> dict[str, int]:
+) -> dict[str, float]:
     result = {}
     for group in group_names:
         labels = [
@@ -264,16 +294,37 @@ def _train_majorities(
             and row["label_broad"] in {"0", "1"}
             and model_group(row["router_class"]) == group
         ]
-        result[group] = int(sum(labels) > len(labels) / 2)
+        result[group] = sum(labels) / len(labels) if labels else 0.0
     return result
+
+
+def _prior_only_groups(
+    rows: list[dict[str, str]], group_names: list[str]
+) -> set[str]:
+    return {
+        group
+        for group in group_names
+        if sum(
+            row["label_broad"] == "1"
+            for row in rows
+            if row["split"] == "train"
+            and row["label_broad"] in {"0", "1"}
+            and model_group(row["router_class"]) == group
+        )
+        < MIN_PATHOGENIC_RECORDS
+    }
 
 
 def _ensemble_score(
     row: dict[str, str],
     predictor_names: set[str],
     weights: dict[tuple[str, str], float],
+    prior_rates: dict[str, float],
+    prior_only_groups: set[str],
 ) -> float | None:
     group = model_group(row["router_class"])
+    if group in prior_only_groups:
+        return prior_rates[group]
     values = []
     for predictor in PREDICTORS:
         if predictor.name not in predictor_names:
@@ -299,10 +350,13 @@ def _fit_ensemble_weights(
     rows: list[dict[str, str]],
     group_names: list[str],
     predictor_names: set[str],
+    prior_only_groups: set[str],
 ) -> tuple[dict[tuple[str, str], float], list[dict[str, str]]]:
     weights: dict[tuple[str, str], float] = {}
     rows_out: list[dict[str, str]] = []
     for group in group_names:
+        if group in prior_only_groups:
+            continue
         for predictor in PREDICTORS:
             if predictor.name not in predictor_names:
                 continue
@@ -351,8 +405,7 @@ def _test_metrics(
     scored = [row for row in labelled if coverage_fn(row)]
     selected = scored if view == "scored_only" else labelled
     labels = [int(row["label_broad"]) for row in selected]
-    raw_scores = [score_fn(row) for row in selected]
-    scores = [-1.0 if score is None else score for score in raw_scores]
+    scores = [score_fn(row) for row in selected]
     predictions = [prediction_fn(row) for row in selected]
     intervals = _bootstrap_intervals(
         labels,
@@ -392,8 +445,9 @@ def fit_and_evaluate(
     router_class_order: Iterable[str] = (),
     seed: int = 20250308,
     bootstrap_replicates: int = 1000,
+    evaluate_test: bool = True,
 ) -> dict[str, object]:
-    """Fit on train only, then evaluate the held-out test split once."""
+    """Fit on train only; optionally defer held-out evaluation until all models fit."""
     rows = [dict(row) for row in feature_rows]
     group_names = list(
         dict.fromkeys(model_group(name) for name in router_class_order if name)
@@ -404,8 +458,9 @@ def fit_and_evaluate(
             if group not in group_names:
                 group_names.append(group)
 
+    prior_only_groups = _prior_only_groups(rows, group_names)
     calibrators, rank_values, calibration_status = _fit_group_calibrators(
-        rows, group_names
+        rows, group_names, prior_only_groups
     )
     for row in rows:
         for predictor in PREDICTORS:
@@ -415,10 +470,12 @@ def fit_and_evaluate(
                 if value is not None:
                     row[f"cal_{predictor.name}"] = f"{value:.12g}"
 
-    majorities = _train_majorities(rows, group_names)
+    prior_rates = _train_priors(rows, group_names)
     cadd = next(item for item in PREDICTORS if item.name == "cadd")
     thresholds: dict[tuple[str, str], float | None] = {}
     for group in group_names:
+        if group in prior_only_groups:
+            continue
         training_group = [
             row
             for row in rows
@@ -447,10 +504,14 @@ def fit_and_evaluate(
     ensemble_weights: dict[str, dict[tuple[str, str], float]] = {}
     weight_rows: list[dict[str, str]] = []
     for name, predictor_names in ensemble_predictors.items():
-        weights, details = _fit_ensemble_weights(rows, group_names, predictor_names)
+        weights, details = _fit_ensemble_weights(
+            rows, group_names, predictor_names, prior_only_groups
+        )
         ensemble_weights[name] = weights
         weight_rows.extend({"ensemble": name, **detail} for detail in details)
         for group in group_names:
+            if group in prior_only_groups:
+                continue
             train_scores = []
             train_labels = []
             for row in rows:
@@ -459,7 +520,9 @@ def fit_and_evaluate(
                     and row["label_broad"] in {"0", "1"}
                     and model_group(row["router_class"]) == group
                 ):
-                    score = _ensemble_score(row, predictor_names, weights)
+                    score = _ensemble_score(
+                        row, predictor_names, weights, prior_rates, prior_only_groups
+                    )
                     if score is not None:
                         train_scores.append(score)
                         train_labels.append(int(row["label_broad"]))
@@ -474,21 +537,27 @@ def fit_and_evaluate(
                 row[f"cal_{predictor.name}"] = f"{value:.12g}"
 
     def cadd_value(row: dict[str, str]) -> float | None:
+        group = model_group(row["router_class"])
+        if group in prior_only_groups:
+            return prior_rates[group]
         return raw_score(row, cadd)
 
     def cadd_prediction(row: dict[str, str]) -> int:
         value = cadd_value(row)
-        threshold = thresholds[("cadd_phred", model_group(row["router_class"]))]
+        group = model_group(row["router_class"])
+        if group in prior_only_groups:
+            return int(value is not None and value > 0.5)
+        threshold = thresholds[("cadd_phred", group)]
         return int(value is not None and threshold is not None and value >= threshold)
 
     def cadd_coverage(row: dict[str, str]) -> bool:
-        return cadd_value(row) is not None
+        return raw_score(row, cadd) is not None
 
     prediction_specs = {
         "class_only": (
             _any_score,
-            lambda row: majorities.get(model_group(row["router_class"]), 0),
-            lambda row: float(majorities.get(model_group(row["router_class"]), 0)),
+            lambda row: int(prior_rates.get(model_group(row["router_class"]), 0.0) > 0.5),
+            lambda row: prior_rates.get(model_group(row["router_class"]), 0.0),
         ),
         "cadd_phred": (cadd_coverage, cadd_prediction, cadd_value),
     }
@@ -496,22 +565,63 @@ def fit_and_evaluate(
         weights = ensemble_weights[name]
 
         def score_function(row, selected=predictor_names, fitted_weights=weights):
-            return _ensemble_score(row, selected, fitted_weights)
+            return _ensemble_score(
+                row, selected, fitted_weights, prior_rates, prior_only_groups
+            )
 
         def prediction_function(row, model=name, scorer=score_function):
             value = scorer(row)
+            group = model_group(row["router_class"])
+            if group in prior_only_groups:
+                return int(value is not None and value > 0.5)
             threshold = thresholds[(model, model_group(row["router_class"]))]
             return int(
                 value is not None and threshold is not None and value >= threshold
             )
 
+        def coverage_function(row, selected=predictor_names):
+            if model_group(row["router_class"]) in prior_only_groups:
+                return any(
+                    raw_score(row, predictor) is not None
+                    for predictor in PREDICTORS
+                    if predictor.name in selected
+                )
+            return any(
+                _number(row.get(f"cal_{predictor.name}")) is not None
+                for predictor in PREDICTORS
+                if predictor.name in selected
+            )
+
         prediction_specs[name] = (
-            lambda row, scorer=score_function: scorer(row) is not None,
+            coverage_function,
             prediction_function,
             score_function,
         )
 
-    evaluation_groups = [*group_names, "total"]
+    evaluation_groups = [
+        *(group for group in group_names if group not in prior_only_groups),
+        "total",
+    ]
+    prediction_rows = []
+    labelled_test_rows = [
+        row
+        for row in rows
+        if row["split"] == "test" and row["label_broad"] in {"0", "1"}
+    ]
+    for baseline, (coverage_fn, prediction_fn, score_fn) in prediction_specs.items():
+        for row in labelled_test_rows:
+            score = score_fn(row)
+            prediction_rows.append(
+                {
+                    "baseline": baseline,
+                    "VariationID": row["VariationID"],
+                    "label": int(row["label_broad"]),
+                    "model_group": model_group(row["router_class"]),
+                    "score": score,
+                    "prediction": prediction_fn(row),
+                    "scored": coverage_fn(row),
+                }
+            )
     metric_rows = []
     for baseline, (coverage_fn, prediction_fn, score_fn) in prediction_specs.items():
         for group in evaluation_groups:
@@ -586,14 +696,39 @@ def fit_and_evaluate(
         for predictor in PREDICTORS
     ]
 
+    if not evaluate_test:
+        return {
+            "feature_rows": rows,
+            "train_labelled": sum(
+                row["split"] == "train" and row["label_broad"] in {"0", "1"}
+                for row in rows
+            ),
+            "calibration_status": calibration_status,
+            "weight_rows": weight_rows,
+            "direction_rows": direction_rows,
+            "group_names": group_names,
+            "prior_only_groups": sorted(prior_only_groups),
+            "prior_rates": prior_rates,
+            "thresholds": {
+                f"{baseline}:{group}": (
+                    "NA" if value is None else "-inf" if value == -math.inf
+                    else "inf" if value == math.inf else f"{value:.12g}"
+                )
+                for (baseline, group), value in thresholds.items()
+            },
+        }
+
     return {
         "feature_rows": rows,
         "metric_rows": metric_rows,
+        "prediction_rows": prediction_rows,
         "calibration_status": calibration_status,
         "weight_rows": weight_rows,
         "split_groups": split_groups,
         "direction_rows": direction_rows,
         "group_names": group_names,
+        "prior_only_groups": sorted(prior_only_groups),
+        "prior_rates": prior_rates,
         "id_bounds": id_bounds,
         "train_labelled": len(train_rows),
         "test_labelled": len(test_rows),

@@ -7,3 +7,4 @@ __pycache__/
 .snakemake/
 data/outputs_smoketest_old/
 data/*.db
+models/

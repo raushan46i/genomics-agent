@@ -113,6 +113,7 @@ def _write_report(path: Path, result: dict[str, object]) -> None:
         f"(between train max {bounds['train_max']} and test min {bounds['test_min']})",
         "- Train contains the oldest 70% of broad-labelled, scorable IDs; test contains the newest 30%.",
         "- For modelling only, structural, inframe_indel, intergenic, and unclassified are merged into `other`.",
+        f"- Prior-only groups (<30 train pathogenic records): {', '.join(result['prior_only_groups']) or 'none'}.",
         "",
         *_markdown_table(SPLIT_GROUP_COLUMNS, result["split_groups"]),
         "",
@@ -121,7 +122,8 @@ def _write_report(path: Path, result: dict[str, object]) -> None:
         "Each score is converted to an empirical midrank on [0, 1] using training-split score values only. "
         "SIFT is negated before ranking because lower values indicate greater deleteriousness. "
         "An isotonic model is fitted per predictor and model group on broad-labelled training records with "
-        "that score; groups with fewer than 100 such records are skipped and receive blank calibrated values.",
+        "that score; prior-only groups skip calibration, and other groups with fewer than 100 scored records "
+        "receive blank calibrated values.",
         "",
         "Every numeric CADD field is harmonised and calibrated. The ensemble uses one canonical CADD "
         "channel, CADD_phred (standalone CADD, falling back to dbNSFP CADD_phred); the separate CADD raw "
@@ -134,7 +136,8 @@ def _write_report(path: Path, result: dict[str, object]) -> None:
         "Train-derived ensemble weights use `max(train AUC - 0.5, 0)` per predictor and group. "
         "If all available weights are zero, available predictors receive equal weights. "
         "CADD and ensemble decision thresholds are selected per model group on training data to maximise MCC; "
-        "MCC ties select the largest threshold (the more benign decision).",
+        "MCC ties select the largest threshold (the more benign decision). Prior-only groups use their train "
+        "pathogenic rate and have no predictor weights or fitted thresholds.",
         "",
         "### Train-derived thresholds",
         "",
@@ -145,10 +148,11 @@ def _write_report(path: Path, result: dict[str, object]) -> None:
         *_markdown_table(WEIGHT_COLUMNS, result["weight_rows"]),
         "",
         "The feature table contains each fitted calibrated score in its `cal_*` column. "
-        "For all-labelled evaluation, missing score-based predictions are assigned benign (0), "
-        "and their AUC score is placed below observed scores. Scored-only metrics use the covered subset. "
-        "Class-only predictions use the training majority (ties benign); its coverage is still the share "
-        "with at least one numeric predictor score.",
+        "For all-labelled evaluation, missing score-based predictions are assigned benign (0), while each "
+        "positive-negative pair involving an unscored AUC value contributes 0.5 (no ranking information). "
+        "Scored score ties also receive 0.5 as in standard ROC AUC. Scored-only metrics use the covered subset. "
+        "Class-only probabilities are the group train pathogenic rates, thresholded at 0.5 (ties benign); "
+        "coverage is the share with at least one usable predictor score.",
         "",
         "## ClinVar-dependent predictor exclusion",
         "",
@@ -194,13 +198,13 @@ def run(inputs, out_dir, params):
     routing_path = _path_from_config(global_cfg.get("routing_table", "config/routing.yaml"))
     classes, fallback = load_table(routing_path)
     class_order = [item["name"] for item in classes] + [fallback]
-    result = fit_and_evaluate(rows, router_class_order=class_order)
+    result = fit_and_evaluate(
+        rows, router_class_order=class_order, evaluate_test=False
+    )
 
     output_dir = Path(out_dir)
     feature_output = output_dir / "calibrated_features.tsv"
-    metric_output = output_dir / "evaluation_metrics.tsv"
     _write_tsv(feature_output, FEATURE_COLUMNS, result["feature_rows"])
-    _write_tsv(metric_output, METRIC_COLUMNS, result["metric_rows"])
 
     configured_output = _path_from_config(
         global_cfg.get("output_dir", "data/outputs")
@@ -214,14 +218,8 @@ def run(inputs, out_dir, params):
         DIRECTION_COLUMNS,
         result["direction_rows"],
     )
-    _write_report(reports_dir / "phase3_m5_baselines.md", result)
 
-    bounds = result["id_bounds"]
-    print(
-        f"train={result['train_labelled']} IDs={bounds['train_min']}..{bounds['train_max']}; "
-        f"test={result['test_labelled']} IDs={bounds['test_min']}..{bounds['test_max']}"
-    )
+    print(f"fitted M5 train-only transforms for {result['train_labelled']} labelled records")
     print(f"wrote calibrated feature table: {canonical_features}")
-    print(f"wrote reports: {reports_dir / 'm5_directions.tsv'}, "
-          f"{reports_dir / 'phase3_m5_baselines.md'}")
-    return {"m5_features": str(feature_output), "m5_metrics": str(metric_output)}
+    print(f"wrote directions: {reports_dir / 'm5_directions.tsv'}")
+    return {"m5_features": str(feature_output)}
