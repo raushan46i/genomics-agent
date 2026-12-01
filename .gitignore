@@ -8,3 +8,4 @@ __pycache__/
 data/outputs_smoketest_old/
 data/*.db
 models/
+data/outputs_before_final/
