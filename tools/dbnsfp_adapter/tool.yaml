@@ -4,3 +4,50 @@ consumes: [annovar_table, routed_tsv]
 produces:
   dbnsfp_scores: dbnsfp42a_scores.tsv
   dbnsfp_coverage: dbnsfp42a_coverage.tsv
+scope:
+  predictors:
+    dbnsfp_sift_score:
+      label: Missense SNVs
+      feature_column: dbnsfp_sift_score
+      variant_types: [snv]
+      router_classes: [missense]
+    dbnsfp_polyphen2_hdiv_score:
+      label: Missense SNVs
+      feature_column: dbnsfp_polyphen2_hdiv_score
+      variant_types: [snv]
+      router_classes: [missense]
+    dbnsfp_polyphen2_hvar_score:
+      label: Missense SNVs
+      feature_column: dbnsfp_polyphen2_hvar_score
+      variant_types: [snv]
+      router_classes: [missense]
+    dbnsfp_revel_score:
+      label: Missense SNVs
+      feature_column: dbnsfp_revel_score
+      variant_types: [snv]
+      router_classes: [missense]
+    dbnsfp_clinpred_score:
+      label: Missense SNVs
+      feature_column: dbnsfp_clinpred_score
+      variant_types: [snv]
+      router_classes: [missense]
+    dbnsfp_cadd_raw:
+      label: Coding SNVs
+      feature_column: dbnsfp_cadd_raw
+      variant_types: [snv]
+      router_classes: [loss_of_function, splice_altering, missense, inframe_indel, synonymous]
+    dbnsfp_cadd_phred:
+      label: Coding SNVs
+      feature_column: dbnsfp_cadd_phred
+      variant_types: [snv]
+      router_classes: [loss_of_function, splice_altering, missense, inframe_indel, synonymous]
+    dbnsfp_dann_score:
+      label: Coding SNVs
+      feature_column: dbnsfp_dann_score
+      variant_types: [snv]
+      router_classes: [loss_of_function, splice_altering, missense, inframe_indel, synonymous]
+    dbnsfp_fathmm_mkl_coding_score:
+      label: Coding SNVs
+      feature_column: dbnsfp_fathmm_mkl_coding_score
+      variant_types: [snv]
+      router_classes: [loss_of_function, splice_altering, missense, inframe_indel, synonymous]

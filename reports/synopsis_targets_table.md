@@ -1,0 +1,16 @@
+# Synopsis Table 8.1: target status using measured Project-II results
+
+Project-I baseline and Project-II targets are transcribed from [the saved synopsis table](../docs/synopsis_table_8_1.md). Measured values are read from the generated feature data and existing M9 report. Statuses follow the supplied rules; no target values were used to fit or tune models.
+
+| Metric | Project-I result (baseline) | Project-II target | Measured value (with CI where available) | Status | Note |
+| --- | --- | --- | --- | --- | --- |
+| Variants receiving >= 1 score | 99 of 8,755 (1.13%) | >= 98% of the set | All scorable: 90450 / 95272 (94.9387%); strict set: 6544 / 8752 (74.7715%). | not met | Both denominators are shown; the strict set includes labelled records with no feature-table row. |
+| Variant classes scored | 1 of 9 | 9 of 9 | 8 / 9 named router classes scored. Unscored: structural. | partly met | The fallback `unclassified` category is excluded; the nine named classes come from config/routing.yaml. |
+| Best single-tool accuracy | 79.71% (FATHMM, n = 69) | reported per class with CIs | CADD_phred scored-only accuracy 0.9815 (n=9283) (95% CI [0.9788, 0.9842]); 3 eligible class rows include accuracy CIs. | met | CADD_phred is the single-predictor baseline reported with held-out per-class metrics. |
+| Best MCC | 0.304 (FATHMM) | > 0.60 (fused ensemble) | M6 (iii) without ClinVar predictors scored-only MCC 0.9407 (95% CI [0.9272, 0.9533]); class-only baseline MCC 0.8319 (95% CI [0.8127, 0.8519]). | met | M6 scored-only and class-only baseline use the same held-out view. |
+| Best ROC-AUC | 0.737 (MVP, n = 74) | > 0.85 (fused ensemble) | M6 (i) with router scored-only ROC-AUC 0.9968 (95% CI [0.9945, 0.9984]). | met | Highest scored-only M6 ROC-AUC in the held-out overall table. |
+| Non-coding variants scored | 0 | > 8,400 | Strict set: 2871 / 2914; all feature-table records: 12939 / 13404. | partly met | Non-coding is defined from router classes intronic, intergenic, and utr_ncrna; the strict-set and all-record definitions are shown separately. |
+| Confidence intervals reported | No | 95% on every estimate | 95% bootstrap CIs are present for all M9 overall metric estimates and all evaluated within-group metric rows; count-only groups have no metric estimate. | met | Group rows marked prior-only or n too small are counts-only, as specified by the evaluation rule. |
+| Coverage-accuracy curve | Not produced | Produced, with AURC | Risk-coverage TSV/SVG generated; M6 (iii) overall coverage 28.6935%, AURC 0.00055241 (95% CI [0.00033459, 0.00081098]). | met | Curves are computed on the held-out test split and include M6 (iii) and the class-only baseline. |
+| Uncertain-significance calls | Majority of the set | Reduced via calibrated evidence | VUS share: all records 45.5989%; test split 65.2875%. | partly met | The synopsis status rule defines this comparison using ACMG VUS tier shares. |
+| Explainable per-variant report | Score tables only | Cited natural-language report | Deterministic per-variant HTML pages and evidence-code templates are implemented; no cited natural-language agent layer is present. | partly met | The synopsis requires cited natural-language text for a full met status; this task makes no LLM call. |

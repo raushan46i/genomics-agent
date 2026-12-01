@@ -4,3 +4,19 @@ consumes: [normalised_vcf]
 produces:
   dbscsnv_table: dbscsnv_scores.tsv
   dbscsnv_no_alt: dbscsnv.no_alt.tsv
+scope:
+  predictors:
+    dbscsnv_ada:
+      label: SNVs present in the dbscSNV splice-site resource
+      feature_column: dbscsnv_ada_score
+      variant_types: [snv]
+      source_dtype: dbscsnv_table
+      eligibility_field: missing_reason
+      eligible_values: ["", missing_numeric_score]
+    dbscsnv_rf:
+      label: SNVs present in the dbscSNV splice-site resource
+      feature_column: dbscsnv_rf_score
+      variant_types: [snv]
+      source_dtype: dbscsnv_table
+      eligibility_field: missing_reason
+      eligible_values: ["", missing_numeric_score]

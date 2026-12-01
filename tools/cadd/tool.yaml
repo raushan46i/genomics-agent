@@ -4,3 +4,13 @@ consumes: [normalised_vcf]
 produces:
   cadd_table: cadd_scores.tsv
   cadd_no_alt: cadd.no_alt.tsv
+scope:
+  predictors:
+    cadd_raw:
+      label: SNVs and small indels
+      feature_column: cadd_raw
+      variant_types: [snv, indel]
+    cadd_phred:
+      label: SNVs and small indels
+      feature_column: cadd_phred
+      variant_types: [snv, indel]

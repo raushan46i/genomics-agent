@@ -1,6 +1,6 @@
 name: report
 description: Deterministic cohort and per-variant HTML reports
-consumes: [acmg_table, review_queue, m5_features, snpeff_vcf]
+consumes: [acmg_table, review_queue, m5_features, snpeff_vcf, risk_coverage_tsv, risk_coverage_svg]
 produces:
   cohort_report: cohort.html
   variant_report_index: variants/index.tsv

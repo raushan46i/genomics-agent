@@ -1,0 +1,6 @@
+name: risk_coverage
+description: Test-only M6 risk-coverage curves and dataset audit reports
+consumes: [m5_features, m6_metrics, snpeff_vcf, dbscsnv_table]
+produces:
+  risk_coverage_tsv: risk_coverage.tsv
+  risk_coverage_svg: risk_coverage.svg

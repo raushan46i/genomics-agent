@@ -518,6 +518,8 @@ def render_cohort_report(
     feature_rows: list[dict[str, str]],
     config: dict,
     chrom: str,
+    risk_coverage_svg: str = "",
+    risk_coverage_tsv: str | Path | None = None,
 ) -> str:
     acmg_config = config["acmg"]
     all_tiers = Counter(row["tier"] or "No tier" for row in acmg_rows)
@@ -554,6 +556,45 @@ def render_cohort_report(
         ["Coverage definition", "All records", "Test split only"],
         _coverage_rows(acmg_rows, config),
     )
+    risk_coverage_section = ""
+    if risk_coverage_svg and risk_coverage_tsv is not None:
+        risk_rows = _read_tsv(risk_coverage_tsv)
+        unique_curves = {}
+        for row in risk_rows:
+            unique_curves.setdefault((row["model"], row["subset"]), row)
+        risk_table = _table(
+            [
+                "Model",
+                "Subset",
+                "Answered / test",
+                "Maximum coverage",
+                "AURC",
+                "AURC 95% CI",
+            ],
+            [
+                [
+                    row["model"],
+                    row["subset"],
+                    f"{row['answered_records']} / {row['test_records']}",
+                    f"{100 * float(row['max_coverage']):.4f}%",
+                    row["aurc"],
+                    row["aurc_ci95"],
+                ]
+                for row in unique_curves.values()
+            ],
+        )
+        risk_coverage_section = _section(
+            "Test-set risk-coverage curves",
+            "<figure><figcaption>Coverage is the share of test records answered, "
+            "ranked from highest calibrated confidence. Risk is the error rate "
+            "among answered records. AURC is the trapezoidal area over the "
+            "available coverage range; read it with the endpoint coverage.</figcaption>"
+            + risk_coverage_svg
+            + "</figure>"
+            + risk_table,
+            "M6 (iii) answers only covered non-prior-only records; the class-only "
+            "baseline answers every labelled test record.",
+        )
 
     overall, uplift, groups, phase4 = _metric_tables()
     overall_table = _table(
@@ -648,6 +689,7 @@ def render_cohort_report(
                 "For M6 model call and ACMG non-VUS, the all-records column includes "
                 "training records (in-sample) and is not for evaluation.",
             ),
+            risk_coverage_section,
             _section(
                 "M9 overall test metrics",
                 overall_table,
@@ -745,7 +787,16 @@ def run(inputs, out_dir, params):
         )
     write_tsv(output_dir / "variants" / "index.tsv", INDEX_COLUMNS, index_rows)
 
-    cohort_html = render_cohort_report(acmg_rows, feature_rows, config, chrom)
+    cohort_html = render_cohort_report(
+        acmg_rows,
+        feature_rows,
+        config,
+        chrom,
+        risk_coverage_svg=Path(inputs["risk_coverage_svg"]).read_text(
+            encoding="utf-8"
+        ),
+        risk_coverage_tsv=inputs["risk_coverage_tsv"],
+    )
     cohort_path = output_dir / "cohort.html"
     cohort_path.write_text(cohort_html, encoding="utf-8")
     (REPO_ROOT / "reports" / f"cohort_chr{chrom}.html").write_text(

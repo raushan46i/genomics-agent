@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 720" role="img" aria-labelledby="risk-title risk-desc">
+<title id="risk-title">Test split risk-coverage curves</title>
+<desc id="risk-desc">M6 model iii and class-only baseline overall, missense, and loss-of-function curves.</desc>
+<rect width="100%" height="100%" fill="white"/>
+<line x1="85" y1="580.00" x2="905" y2="580.00" stroke="#dddddd"/>
+<text x="73" y="585.00" text-anchor="end" font-size="14">0.0</text>
+<line x1="85.00" y1="50" x2="85.00" y2="580" stroke="#eeeeee"/>
+<text x="85.00" y="605" text-anchor="middle" font-size="14">0.0</text>
+<line x1="85" y1="474.00" x2="905" y2="474.00" stroke="#dddddd"/>
+<text x="73" y="479.00" text-anchor="end" font-size="14">0.2</text>
+<line x1="249.00" y1="50" x2="249.00" y2="580" stroke="#eeeeee"/>
+<text x="249.00" y="605" text-anchor="middle" font-size="14">0.2</text>
+<line x1="85" y1="368.00" x2="905" y2="368.00" stroke="#dddddd"/>
+<text x="73" y="373.00" text-anchor="end" font-size="14">0.4</text>
+<line x1="413.00" y1="50" x2="413.00" y2="580" stroke="#eeeeee"/>
+<text x="413.00" y="605" text-anchor="middle" font-size="14">0.4</text>
+<line x1="85" y1="262.00" x2="905" y2="262.00" stroke="#dddddd"/>
+<text x="73" y="267.00" text-anchor="end" font-size="14">0.6</text>
+<line x1="577.00" y1="50" x2="577.00" y2="580" stroke="#eeeeee"/>
+<text x="577.00" y="605" text-anchor="middle" font-size="14">0.6</text>
+<line x1="85" y1="156.00" x2="905" y2="156.00" stroke="#dddddd"/>
+<text x="73" y="161.00" text-anchor="end" font-size="14">0.8</text>
+<line x1="741.00" y1="50" x2="741.00" y2="580" stroke="#eeeeee"/>
+<text x="741.00" y="605" text-anchor="middle" font-size="14">0.8</text>
+<line x1="85" y1="50.00" x2="905" y2="50.00" stroke="#dddddd"/>
+<text x="73" y="55.00" text-anchor="end" font-size="14">1.0</text>
+<line x1="905.00" y1="50" x2="905.00" y2="580" stroke="#eeeeee"/>
+<text x="905.00" y="605" text-anchor="middle" font-size="14">1.0</text>
+<line x1="85" y1="580" x2="905" y2="580" stroke="#222"/>
+<line x1="85" y1="50" x2="85" y2="580" stroke="#222"/>
+<text x="495.0" y="700" text-anchor="middle" font-size="17">Coverage (fraction of test records answered)</text>
+<text x="22" y="315.0" transform="rotate(-90 22 315.0)" text-anchor="middle" font-size="17">Risk (error rate)</text>
+<polyline points="85.00,580.00 138.13,580.00 138.21,580.00 138.29,580.00 171.51,580.00 209.37,579.66 209.45,579.66 223.70,579.40 245.66,579.48 245.74,579.48 252.20,579.50 252.27,579.50 253.14,579.50 258.18,579.04 258.89,579.04 262.67,578.83 262.74,578.83 279.59,578.71 281.48,578.30 284.00,578.11 286.12,577.93 287.62,577.74 290.85,577.57 292.34,577.38 300.06,576.70 303.36,575.61 303.99,575.43 304.07,575.43 305.65,575.27 305.80,575.28 306.98,575.11 308.16,574.39 309.82,574.06 312.34,573.21 312.89,573.04 314.86,572.56 315.17,572.39 316.67,571.00 316.90,570.47 318.87,569.30 320.29,567.41" fill="none" stroke="#1f77b4" stroke-width="2.1" stroke-linejoin="round"/>
+<line x1="85" y1="644" x2="110" y2="644" stroke="#1f77b4" stroke-width="3"/>
+<text x="117" y="648" font-size="12">M6 (iii) without ClinVar predictors - overall (AURC 0.0006, 95% CI [0.00033459, 0.00081098], coverage 28.7%)</text>
+<polyline points="85.00,580.00 411.36,580.00 534.63,578.79 589.97,578.02 718.52,575.26 787.47,574.30 789.05,573.90 905.00,566.52" fill="none" stroke="#555555" stroke-width="2.1" stroke-linejoin="round"/>
+<line x1="85" y1="666" x2="110" y2="666" stroke="#555555" stroke-width="3"/>
+<text x="117" y="670" font-size="12">Class-only baseline - overall (AURC 0.0048, 95% CI [0.00408911, 0.00565388], coverage 100.0%)</text>
+<polyline points="85.00,580.00 443.51,580.00 444.06,580.00 562.08,580.00 618.31,579.45 625.54,579.45 633.34,579.46 633.89,579.46 638.90,579.47 648.92,578.95 652.26,578.96 666.74,578.99 667.29,578.99 720.18,579.07 724.08,578.61 729.09,578.63 732.43,578.63 736.32,578.19 756.92,577.80 766.94,577.40 802.57,576.30 814.26,575.15 818.71,574.77 827.06,574.43 828.18,574.44 830.96,574.07 837.64,572.94 846.55,572.25 859.91,571.62 862.14,571.27 870.49,570.99 871.60,570.62 881.62,567.78 883.29,566.69 893.31,565.03 902.22,561.95" fill="none" stroke="#d62728" stroke-width="2.1" stroke-linejoin="round"/>
+<line x1="85" y1="688" x2="110" y2="688" stroke="#d62728" stroke-width="3"/>
+<text x="117" y="692" font-size="12">M6 (iii) without ClinVar predictors - missense (AURC 0.0027, 95% CI [0.00161362, 0.00401380], coverage 99.7%)</text>
+<polyline points="85.00,580.00 905.00,521.71" fill="none" stroke="#888888" stroke-width="2.1" stroke-linejoin="round"/>
+<line x1="545" y1="644" x2="570" y2="644" stroke="#888888" stroke-width="3"/>
+<text x="577" y="648" font-size="12">Class-only baseline - missense (AURC 0.0550, 95% CI [0.05498982, 0.05498982], coverage 100.0%)</text>
+<polyline points="85.00,580.00 93.54,580.00 94.04,580.00 177.90,577.14 309.96,578.82 345.11,578.98 345.61,578.98 351.14,579.00 373.73,579.08 374.23,579.08 374.74,579.08 381.77,578.21 383.27,578.22 393.82,577.41 399.84,577.46 408.38,577.53 418.93,575.22 421.44,575.25 421.94,575.26 422.44,575.27 423.44,575.28 424.95,573.74 426.46,573.76 431.48,572.32 432.48,572.34 432.99,572.35 433.99,571.61 434.49,570.86" fill="none" stroke="#2ca02c" stroke-width="2.1" stroke-linejoin="round"/>
+<line x1="545" y1="666" x2="570" y2="666" stroke="#2ca02c" stroke-width="3"/>
+<text x="577" y="670" font-size="12">M6 (iii) without ClinVar predictors - loss_of_function (AURC 0.0015, 95% CI [0.00015938, 0.00397321], coverage 42.6%)</text>
+<polyline points="85.00,580.00 905.00,564.42" fill="none" stroke="#aaaaaa" stroke-width="2.1" stroke-linejoin="round"/>
+<line x1="545" y1="688" x2="570" y2="688" stroke="#aaaaaa" stroke-width="3"/>
+<text x="577" y="692" font-size="12">Class-only baseline - loss_of_function (AURC 0.0147, 95% CI [0.01469688, 0.01469688], coverage 100.0%)</text>
+</svg>

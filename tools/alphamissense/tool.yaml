@@ -4,3 +4,10 @@ consumes: [normalised_vcf]
 produces:
   alphamissense_table: alphamissense_scores.tsv
   alphamissense_no_alt: alphamissense.no_alt.tsv
+scope:
+  predictors:
+    alphamissense:
+      label: Missense SNVs
+      feature_column: am_pathogenicity
+      variant_types: [snv]
+      router_classes: [missense]
