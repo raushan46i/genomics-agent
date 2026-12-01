@@ -1,0 +1,12 @@
+name: gnomad
+description: Join gnomAD v4.1 chr22 frequencies to normalized variants
+consumes: [m5_features]
+produces:
+  gnomad_table: gnomad_annotations.tsv
+  gnomad_coverage: gnomad_coverage.tsv
+scope:
+  reference: GRCh38
+  chromosome: chr22
+  match_fields: [chrom, pos, ref, alt]
+  split_multiallelic_sites: true
+  variant_types: [SNV, MNV, indel]

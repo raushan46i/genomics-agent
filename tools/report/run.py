@@ -15,6 +15,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from core.m5_model import PREDICTORS, _number, model_group, raw_score  # noqa: E402
+from scripts.build_gnomad_comparison import build_report as build_gnomad_comparison  # noqa: E402
 from scripts.build_evaluation_summary import (  # noqa: E402
     _markdown_table,
     build_evaluation_summary,
@@ -251,11 +252,27 @@ def render_variant_page(
                 _format_number(calibrated),
             ]
         )
-    af_rows = [
+    frequency_config = acmg_config["population_frequency"]
+    clinvar_af_rows = [
         [field, acmg_row.get(field) or "Not available"]
-        for field in acmg_config["population_af_fields"]
+        for field in frequency_config["clinvar_info_fields"]
     ]
-    af_rows.append(["Highest available AF", acmg_row.get("AF_max") or "Not available"])
+    gnomad_af_rows = [
+        [
+            dataset,
+            acmg_row.get(f"gnomad_{dataset}_found") or "0",
+            acmg_row.get(f"gnomad_{dataset}_AF") or "Not available",
+            acmg_row.get(f"gnomad_{dataset}_grpmax") or "Not available",
+            acmg_row.get(f"gnomad_{dataset}_AF_grpmax") or "Not available",
+            acmg_row.get(f"gnomad_{dataset}_nhomalt") or "Not available",
+            acmg_row.get(f"gnomad_{dataset}_FILTER") or "Not available",
+        ]
+        for dataset in ("exomes", "genomes")
+    ]
+    selected_af_rows = [
+        ["Selected source", acmg_row.get("population_AF_source") or "Not available"],
+        ["Selected AF", acmg_row.get("AF_max") or "Not available"],
+    ]
 
     sections = "".join(
         (
@@ -268,7 +285,30 @@ def render_variant_page(
                 "Predictor scores",
                 _table(["Predictor", "Raw score", "Calibrated score"], predictor_rows),
             ),
-            _section("Population allele frequencies", _table(["Source", "AF"], af_rows)),
+            _section(
+                "gnomAD v4.1.1 population frequencies",
+                _table(
+                    [
+                        "Dataset",
+                        "Exact allele found",
+                        "AF",
+                        "grpmax",
+                        "AF_grpmax",
+                        "nhomalt",
+                        "FILTER",
+                    ],
+                    gnomad_af_rows,
+                ),
+                "AF_grpmax is the release's highest-population AF field.",
+            ),
+            _section(
+                "ClinVar INFO fallback frequencies",
+                _table(["INFO field", "AF"], clinvar_af_rows),
+            ),
+            _section(
+                "AF used for ACMG",
+                _table(["Selection", "Value"], selected_af_rows),
+            ),
         )
     )
     template = Template(
@@ -441,8 +481,8 @@ def _acmg_context(phase4_text: str) -> tuple[str, str, str]:
     )
 
     evidence_usage = re.search(
-        r"PM2 was applied because all configured AF fields were absent for "
-        r"([^\n]+)\.",
+        r"PM2 was applied because .*?(?:all configured AF fields were absent|"
+        r"No selected AF was available) for ([^\n]+)\.",
         phase4_text,
     )
     if not evidence_usage:
@@ -508,7 +548,7 @@ def _limitations_html(m9_text: str, phase4_text: str) -> str:
         "ClinVar-trained predictors introduce circularity; the VariationID time split is a proxy for temporal separation, not an independent prospective cohort.",
         "Coverage is limited to chr22 and hg38; VEP, liftover, multi-chromosome runs, and the LLM agent are not built.",
         "Tiny and prior-only groups have limited metric support.",
-        "PVS1 is automatic and not gene-checked; population AF sources are old; predictor annotations use dbNSFP 4.2a.",
+        "PVS1 is automatic and not gene-checked; gnomAD absence means not observed and is not proof of rarity in every population; predictor annotations use dbNSFP 4.2a.",
     ]
     return "<ul>" + "".join(f"<li>{_display(item)}</li>" for item in items) + "</ul>"
 
@@ -814,6 +854,7 @@ def run(inputs, out_dir, params):
         cohort_html, encoding="utf-8"
     )
     build_evaluation_summary(config, chrom, acmg_rows, feature_rows)
+    build_gnomad_comparison()
     print(
         f"report variants={len(index_rows)}; cohort={cohort_path}; "
         f"summary=reports/evaluation_summary.md"

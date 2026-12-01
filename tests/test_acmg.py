@@ -113,6 +113,72 @@ def test_population_af_uses_highest_value_and_ba1_forces_benign():
     assert result["ba1_forces_benign"] is True
 
 
+def test_gnomad_population_af_takes_priority_over_clinvar_info():
+    result = score_variant(
+        _row(),
+        {"consequences": set(), "impacts": set()},
+        {"AF_EXAC": "0.06", "AF_TGP": "0.02", "AF_ESP": "0.01"},
+        None,
+        False,
+        0.5,
+        CONFIG,
+        gnomad_row={
+            "gnomad_exomes_found": "1",
+            "gnomad_exomes_AF_grpmax": "0.00005",
+            "gnomad_genomes_found": "1",
+            "gnomad_genomes_AF_grpmax": "0.00006",
+        },
+    )
+
+    assert result["highest_af"] == 0.00006
+    assert result["af_source"] == CONFIG["population_frequency"]["source_labels"]["gnomad"]
+    assert [item["code"] for item in result["evidence_items"]] == ["PM2"]
+
+
+def test_gnomad_entry_without_af_does_not_fall_back_to_clinvar_info():
+    result = score_variant(
+        _row(),
+        {"consequences": set(), "impacts": set()},
+        {"AF_EXAC": "0.06", "AF_TGP": None, "AF_ESP": None},
+        None,
+        False,
+        0.5,
+        CONFIG,
+        gnomad_row={
+            "gnomad_exomes_found": "1",
+            "gnomad_exomes_AF_grpmax": "",
+            "gnomad_genomes_found": "0",
+            "gnomad_genomes_AF_grpmax": "",
+        },
+    )
+
+    assert result["highest_af"] is None
+    assert result["af_source"] == CONFIG["population_frequency"]["source_labels"]["gnomad_missing_af"]
+    assert [item["code"] for item in result["evidence_items"]] == ["PM2"]
+
+
+def test_clinvar_info_is_used_when_no_gnomad_allele_entry_exists():
+    result = score_variant(
+        _row(),
+        {"consequences": set(), "impacts": set()},
+        {"AF_EXAC": "0.06", "AF_TGP": "0.02", "AF_ESP": "0.01"},
+        None,
+        False,
+        0.5,
+        CONFIG,
+        gnomad_row={
+            "gnomad_exomes_found": "0",
+            "gnomad_exomes_AF_grpmax": "",
+            "gnomad_genomes_found": "0",
+            "gnomad_genomes_AF_grpmax": "",
+        },
+    )
+
+    assert result["highest_af"] == 0.06
+    assert result["af_source"] == CONFIG["population_frequency"]["source_labels"]["clinvar_info"]
+    assert [item["code"] for item in result["evidence_items"]] == ["BA1"]
+
+
 def test_pvs1_sensitivity_caps_points_and_marks_automatic_calls():
     arguments = (
         _row(),

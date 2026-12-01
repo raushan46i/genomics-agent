@@ -39,6 +39,19 @@ ACMG_COLUMNS = (
     "AF_EXAC",
     "AF_TGP",
     "AF_ESP",
+    "gnomad_exomes_found",
+    "gnomad_exomes_AF",
+    "gnomad_exomes_grpmax",
+    "gnomad_exomes_AF_grpmax",
+    "gnomad_exomes_nhomalt",
+    "gnomad_exomes_FILTER",
+    "gnomad_genomes_found",
+    "gnomad_genomes_AF",
+    "gnomad_genomes_grpmax",
+    "gnomad_genomes_AF_grpmax",
+    "gnomad_genomes_nhomalt",
+    "gnomad_genomes_FILTER",
+    "population_AF_source",
     "AF_max",
     "predictor_score_available",
     "M6_model_score_available",
@@ -196,6 +209,51 @@ def _highest_af(
     return values, max(values.values(), default=None)
 
 
+def _select_population_af(
+    info: dict[str, str | None],
+    variation_id: str,
+    gnomad_row: dict[str, str] | None,
+    config: dict,
+) -> tuple[dict[str, float], float | None, str]:
+    settings = config["population_frequency"]
+    clinvar_fields = settings["clinvar_info_fields"]
+    clinvar_values, clinvar_af = _highest_af(info, variation_id, clinvar_fields)
+    if gnomad_row is None:
+        gnomad_row = {}
+    found = any(
+        gnomad_row.get(field) == "1"
+        for field in settings["gnomad_found_fields"]
+    )
+    gnomad_values: dict[str, float] = {}
+    for field in settings["gnomad_highest_af_fields"]:
+        values = _parse_af_values(gnomad_row.get(field), variation_id, field)
+        if values:
+            gnomad_values[field] = max(values)
+    if settings["gnomad_combine"] != "maximum":
+        raise ValueError(
+            f"Unsupported gnomAD AF combination rule: {settings['gnomad_combine']}"
+        )
+    gnomad_af = max(gnomad_values.values(), default=None)
+
+    all_values = {**clinvar_values, **gnomad_values}
+    for source in settings["source_priority"]:
+        if source == "gnomad":
+            if found:
+                if gnomad_af is None:
+                    return (
+                        all_values,
+                        None,
+                        settings["source_labels"]["gnomad_missing_af"],
+                    )
+                return all_values, gnomad_af, settings["source_labels"]["gnomad"]
+        elif source == "clinvar_info":
+            if clinvar_af is not None:
+                return all_values, clinvar_af, settings["source_labels"]["clinvar_info"]
+        else:
+            raise ValueError(f"Unknown population AF source in priority: {source}")
+    return all_values, None, settings["source_labels"]["absent"]
+
+
 def _tier_from_points(points: int, config: dict, force_benign: bool) -> str:
     names = config["tier_names"]
     thresholds = config["tier_thresholds"]
@@ -251,15 +309,18 @@ def score_variant(
     train_prevalence: float,
     config: dict,
     pvs1_cap_points: int | None = None,
+    gnomad_row: dict[str, str] | None = None,
 ) -> dict[str, object]:
     variation_id = feature_row["VariationID"]
-    af_values, highest_af = _highest_af(
-        info, variation_id, config["population_af_fields"]
+    af_values, highest_af, af_source = _select_population_af(
+        info, variation_id, gnomad_row, config
     )
     if feature_row["alt"] in {"", "."}:
         return {
             "af_values": af_values,
             "highest_af": highest_af,
+            "af_source": af_source,
+            "gnomad_values": gnomad_row or {},
             "probability": None,
             "likelihood_ratio": None,
             "evidence_items": [],
@@ -371,6 +432,8 @@ def score_variant(
     return {
         "af_values": af_values,
         "highest_af": highest_af,
+        "af_source": af_source,
+        "gnomad_values": gnomad_row or {},
         "probability": probability if has_model_score else None,
         "likelihood_ratio": likelihood_ratio,
         "evidence_items": evidence,
@@ -941,7 +1004,8 @@ def _sensitivity_comparison(
 
 
 def _write_rules_report(path: Path, config: dict) -> None:
-    af_fields = ", ".join(f"`{field}`" for field in config["population_af_fields"])
+    frequency = config["population_frequency"]
+    af_fields = ", ".join(f"`{field}`" for field in frequency["clinvar_info_fields"])
     points = config["points"]
     population = config["population_evidence"]
     comp = config["computational"]
@@ -976,14 +1040,18 @@ def _write_rules_report(path: Path, config: dict) -> None:
         f"consequences {', '.join(config['pvs1']['strong_consequences'])} receive strong PVS1. "
         f"Every PVS1 annotation is `{config['pvs1']['label']}`. The sensitivity run caps PVS1 at "
         f"{config['pvs1']['sensitivity_cap_points']} points.",
-        f"- PM2 is supporting when all of {af_fields} are absent or the highest available AF is "
+        f"- PM2 is supporting when the selected AF is absent or the highest available AF is "
         f"strictly below {population['pm2_rare_af_max']}.",
         f"- BA1 applies when highest AF is strictly above {population['ba1_af_min_exclusive']}; "
         f"it contributes {points['standalone_benign']} and forces Benign. BS1 applies when AF is "
         f"strictly above {population['bs1_af_min_exclusive']} and contributes "
         f"{points['strong_benign']}. BA1 takes precedence over BS1.",
-        "- For AF, the highest valid value among ExAC, TGP, and ESP is used. Missing AF is "
-        "distinct from AF zero.",
+        "- AF source priority is gnomAD v4.1.1 `AF_grpmax` (the release's highest-population AF, "
+        f"maximum across exomes and genomes), then the highest valid value among ClinVar INFO "
+        f"{af_fields} only when no gnomAD allele entry exists. A gnomAD allele entry with missing "
+        "AF does not fall back to ClinVar INFO. Missing AF is distinct from AF zero.",
+        "- Absence from gnomAD means the variant was not observed in the queried release; it is "
+        "not proof that the variant is rare in every population.",
         f"- M6 (iii) PP3/BP4 likelihood ratio is odds(p) / odds(training prevalence). "
         f"PP3 thresholds are >{comp['lr_thresholds']['supporting']} supporting, "
         f">{comp['lr_thresholds']['moderate']} moderate, and "
@@ -1024,9 +1092,9 @@ def _write_rules_report(path: Path, config: dict) -> None:
         "",
         "## Circular-evidence exclusion",
         "",
-        "The scoring path reads AF_EXAC, AF_TGP, AF_ESP, SnpEff ANN, feature-table predictor scores, "
-        "router group, split, and broad labels only. ClinVar assertion fields and PP5/BP6 are not "
-        "used in evidence scoring.",
+        "The scoring path reads gnomAD AF fields, ClinVar INFO AF fields, SnpEff ANN, feature-table "
+        "predictor scores, and router group only. It does not use ClinVar clinical assertions, "
+        "review status, PP5, or BP6.",
         "",
     ]
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -1166,6 +1234,30 @@ def _write_evaluation_report(
         }
         for code in evidence_codes
     ]
+    frequency_config = config["population_frequency"]
+    source_order = [
+        frequency_config["source_labels"][source]
+        for source in frequency_config["source_priority"]
+    ] + [
+        frequency_config["source_labels"]["gnomad_missing_af"],
+        frequency_config["source_labels"]["absent"],
+    ]
+    source_usage = [
+        {
+            "source": source,
+            "all": str(
+                sum(row["population_AF_source"] == source for row in acmg_rows)
+            ),
+            "test": str(
+                sum(
+                    row["population_AF_source"] == source
+                    for row in acmg_rows
+                    if row["split"] == "test"
+                )
+            ),
+        }
+        for source in dict.fromkeys(source_order)
+    ]
     pm2_ids = {
         variation_id
         for variation_id, codes in evidence_sets.items()
@@ -1175,7 +1267,7 @@ def _write_evaluation_report(
         row["VariationID"]
         for row in acmg_rows
         if "PM2" in evidence_sets[row["VariationID"]]
-        and all(not row.get(field, "").strip() for field in config["population_af_fields"])
+        and not row.get("AF_max", "").strip()
     }
     test_pm2_ids = pm2_ids.intersection(test_ids)
     test_pm2_absent_ids = pm2_absent_ids.intersection(test_ids)
@@ -1245,9 +1337,9 @@ def _write_evaluation_report(
         "- Class-only baseline is the training-split group majority, using the configured probability "
         "cutoff; its classification metrics use the same ACMG non-VUS records as the ACMG row.",
         "",
-        "## Population allele-frequency coverage",
+        "## ClinVar INFO allele-frequency coverage",
         "",
-        f"Distinct VariationIDs in the AF VCF: {af_unique_count}. Each field count is the number of "
+        f"Distinct VariationIDs in the ClinVar INFO VCF: {af_unique_count}. Each field count is the number of "
         "distinct records with a valid value.",
         "",
         "| INFO field | Records with AF |",
@@ -1263,7 +1355,17 @@ def _write_evaluation_report(
             for row in evidence_usage
         ],
         "",
-        f"PM2 was applied because all configured AF fields were absent for "
+        "## Selected population AF source usage",
+        "",
+        "| Selected AF source | All records | Test split |",
+        "| --- | ---: | ---: |",
+        *[
+            f"| {row['source']} | {row['all']} | {row['test']} |"
+            for row in source_usage
+        ],
+        "",
+        f"PM2 was applied because no selected AF was available or the selected AF was below "
+        f"{config['population_evidence']['pm2_rare_af_max']}. No selected AF was available for "
         f"{len(pm2_absent_ids)} / {len(acmg_rows)} records ({pm2_absent_share:.4f}% of all "
         f"records; {pm2_absent_of_pm2:.4f}% of PM2 calls). In the test split, this was "
         f"{len(test_pm2_absent_ids)} / {len(test_ids)} records ({test_pm2_absent_share:.4f}%; "
@@ -1431,9 +1533,16 @@ def run(inputs, out_dir, params):
 
     af_path = configured_path(global_config["input_vcf"])
     snpeff_path = Path(inputs["snpeff_vcf"])
+    population_frequency = acmg_config["population_frequency"]
     af_by_id, af_counts = read_population_frequencies(
-        af_path, acmg_config["population_af_fields"]
+        af_path, population_frequency["clinvar_info_fields"]
     )
+    gnomad_rows = _read_tsv(inputs["gnomad_table"])
+    gnomad_by_id = {row["VariationID"]: row for row in gnomad_rows}
+    if len(gnomad_by_id) != len(gnomad_rows):
+        raise ValueError("gnomAD annotation table contains duplicate VariationID values")
+    if set(gnomad_by_id) != set(feature_ids):
+        raise ValueError("gnomAD and M5 feature tables must contain the same VariationIDs")
     effects_by_id = read_snpeff_effects(snpeff_path)
     artifact = joblib.load(configured_path(acmg_config["model_path"]))
     probabilities, train_prevalence, _fitted_groups, prior_only_groups, model_predictors = (
@@ -1480,8 +1589,9 @@ def run(inputs, out_dir, params):
                 if af_by_id.get(variation_id, {}).get(field) is None
                 else f"{af_by_id[variation_id][field]:.12g}"
             )
-            for field in acmg_config["population_af_fields"]
+            for field in population_frequency["clinvar_info_fields"]
         }
+        gnomad_row = gnomad_by_id[variation_id]
         effects = effects_by_id.get(
             variation_id, {"consequences": set(), "impacts": set()}
         )
@@ -1494,6 +1604,7 @@ def run(inputs, out_dir, params):
             has_model_score,
             train_prevalence,
             acmg_config,
+            gnomad_row=gnomad_row,
         )
         capped = score_variant(
             row,
@@ -1504,6 +1615,7 @@ def run(inputs, out_dir, params):
             train_prevalence,
             acmg_config,
             pvs1_cap_points=acmg_config["pvs1"]["sensitivity_cap_points"],
+            gnomad_row=gnomad_row,
         )
         reasons = review_reasons(
             scored["total_points"],
@@ -1545,8 +1657,26 @@ def run(inputs, out_dir, params):
                 "label_broad": row["label_broad"],
                 **{
                     field: display_number(scored["af_values"].get(field))
-                    for field in acmg_config["population_af_fields"]
+                    for field in population_frequency["clinvar_info_fields"]
                 },
+                **{
+                    field: gnomad_row.get(field, "")
+                    for field in (
+                        "gnomad_exomes_found",
+                        "gnomad_exomes_AF",
+                        "gnomad_exomes_grpmax",
+                        "gnomad_exomes_AF_grpmax",
+                        "gnomad_exomes_nhomalt",
+                        "gnomad_exomes_FILTER",
+                        "gnomad_genomes_found",
+                        "gnomad_genomes_AF",
+                        "gnomad_genomes_grpmax",
+                        "gnomad_genomes_AF_grpmax",
+                        "gnomad_genomes_nhomalt",
+                        "gnomad_genomes_FILTER",
+                    )
+                },
+                "population_AF_source": str(scored["af_source"]),
                 "AF_max": display_number(scored["highest_af"]),
                 "predictor_score_available": str(int(has_predictor_score)),
                 "M6_model_score_available": str(int(has_model_score)),

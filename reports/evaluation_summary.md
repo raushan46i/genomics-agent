@@ -9,7 +9,7 @@ Scope: chromosome 22; test split size 10417.
 | Any predictor score | 90450 / 95318 | 94.8929% |
 | M6 model call | 62684 / 95318 | 65.7630% |
 | ACMG tier assigned, including VUS | 95272 / 95318 | 99.9517% |
-| ACMG non-VUS | 51808 / 95318 | 54.3528% |
+| ACMG non-VUS | 54387 / 95318 | 57.0585% |
 
 ## Class-only baseline
 
@@ -43,12 +43,12 @@ Scope: chromosome 22; test split size 10417.
 
 ## ACMG evidence evaluation
 
-Non-VUS evidence coverage: 3616 / 10417 = 34.7125% (95% CI [33.8869, 35.5861]%).
+Non-VUS evidence coverage: 3652 / 10417 = 35.0581% (95% CI [34.2325, 35.9029]%).
 
 | Method | Non-VUS calls | Accuracy (95% CI) | Sensitivity (95% CI) | Specificity (95% CI) |
 | --- | ---: | --- | --- | --- |
-| ACMG | 3616 | 0.9887 ([0.9851, 0.9920]) | 0.9897 ([0.9845, 0.9942]) | 0.9879 ([0.9831, 0.9923]) |
-| Class-only baseline | 3616 | 0.9884 ([0.9848, 0.9917]) | 0.9903 ([0.9851, 0.9948]) | 0.9869 ([0.9816, 0.9918]) |
+| ACMG | 3652 | 0.9890 ([0.9855, 0.9923]) | 0.9903 ([0.9851, 0.9948]) | 0.9881 ([0.9834, 0.9924]) |
+| Class-only baseline | 3652 | 0.9882 ([0.9847, 0.9915]) | 0.9903 ([0.9851, 0.9948]) | 0.9867 ([0.9815, 0.9919]) |
 
 ## Router-class counts
 

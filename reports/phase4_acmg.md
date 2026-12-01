@@ -5,9 +5,9 @@
 - Prior-only groups: intronic, other, synonymous, utr_ncrna.
 - Class-only baseline is the training-split group majority, using the configured probability cutoff; its classification metrics use the same ACMG non-VUS records as the ACMG row.
 
-## Population allele-frequency coverage
+## ClinVar INFO allele-frequency coverage
 
-Distinct VariationIDs in the AF VCF: 95319. Each field count is the number of distinct records with a valid value.
+Distinct VariationIDs in the ClinVar INFO VCF: 95319. Each field count is the number of distinct records with a valid value.
 
 | INFO field | Records with AF |
 | --- | ---: |
@@ -20,34 +20,43 @@ Distinct VariationIDs in the AF VCF: 95319. Each field count is the number of di
 | Evidence code | All records | Test split |
 | --- | ---: | ---: |
 | PVS1 | 7632 | 1618 |
-| PM2 | 81497 | 10103 |
+| PM2 | 64238 | 8452 |
 | PP3 | 12000 | 802 |
 | BP4 | 45016 | 2122 |
-| BS1 | 1331 | 3 |
-| BA1 | 1981 | 6 |
+| BS1 | 2135 | 41 |
+| BA1 | 3732 | 26 |
 
-PM2 was applied because all configured AF fields were absent for 68740 / 95318 records (72.1165% of all records; 84.3467% of PM2 calls). In the test split, this was 9238 / 10417 records (88.6820%; 91.4382% of test PM2 calls).
+## Selected population AF source usage
+
+| Selected AF source | All records | Test split |
+| --- | ---: | ---: |
+| gnomAD v4.1.1 AF_grpmax | 67872 | 6467 |
+| ClinVar INFO fallback | 261 | 19 |
+| gnomAD entry, AF missing | 3904 | 518 |
+| No AF available | 23281 | 3413 |
+
+PM2 was applied because no selected AF was available or the selected AF was below 0.0001. No selected AF was available for 27141 / 95318 records (28.4742% of all records; 42.2507% of PM2 calls). In the test split, this was 3931 / 10417 records (37.7364%; 46.5097% of test PM2 calls).
 
 ## Overall test-set tier counts
 
 | Tier | Records | 95% CI |
 | --- | ---: | --- |
-| Pathogenic | 426 | [393.0000, 462.0000] |
-| Likely pathogenic | 1131 | [1088.0000, 1171.0000] |
-| VUS | 6801 | [6712.0000, 6883.0000] |
-| Likely benign | 2053 | [1977.0000, 2137.0000] |
-| Benign | 6 | [2.0000, 11.0000] |
+| Pathogenic | 423 | [390.0000, 459.0000] |
+| Likely pathogenic | 1135 | [1093.0000, 1175.0000] |
+| VUS | 6765 | [6676.0000, 6848.0000] |
+| Likely benign | 2068 | [1994.0000, 2154.0000] |
+| Benign | 26 | [16.0000, 36.0000] |
 | No tier | 0 | [0.0000, 0.0000] |
 
 ## Evidence-based coverage and classification
 
-- Non-VUS share: 3616 / 10417 = 34.7125% (95% CI [33.8869, 35.5861]%).
+- Non-VUS share: 3652 / 10417 = 35.0581% (95% CI [34.2325, 35.9029]%).
 - Accuracy, sensitivity, and specificity are calculated only among non-VUS calls. Pathogenic and Likely pathogenic are positive; Benign and Likely benign are negative.
 
 | Method | Evaluated non-VUS calls | Accuracy | Accuracy 95% CI | Sensitivity | Sensitivity 95% CI | Specificity | Specificity 95% CI |
 | --- | ---: | ---: | --- | ---: | --- | ---: | --- |
-| ACMG | 3616 | 0.9887 | [0.9851, 0.9920] | 0.9897 | [0.9845, 0.9942] | 0.9879 | [0.9831, 0.9923] |
-| Class-only baseline | 3616 | 0.9884 | [0.9848, 0.9917] | 0.9903 | [0.9851, 0.9948] | 0.9869 | [0.9816, 0.9918] |
+| ACMG | 3652 | 0.9890 | [0.9855, 0.9923] | 0.9903 | [0.9851, 0.9948] | 0.9881 | [0.9834, 0.9924] |
+| Class-only baseline | 3652 | 0.9882 | [0.9847, 0.9915] | 0.9903 | [0.9851, 0.9948] | 0.9867 | [0.9815, 0.9919] |
 
 ## Test-set score coverage
 
@@ -62,39 +71,39 @@ PM2 was applied because all configured AF fields were absent for 68740 / 95318 r
 | --- | ---: | ---: | --- | ---: | --- |
 | intronic | 13 | 1553 | Pathogenic | 0 | [0.0000, 0.0000] |
 | intronic | 13 | 1553 | Likely pathogenic | 0 | [0.0000, 0.0000] |
-| intronic | 13 | 1553 | VUS | 1566 | [1566.0000, 1566.0000] |
-| intronic | 13 | 1553 | Likely benign | 0 | [0.0000, 0.0000] |
-| intronic | 13 | 1553 | Benign | 0 | [0.0000, 0.0000] |
+| intronic | 13 | 1553 | VUS | 1558 | [1552.0000, 1563.0000] |
+| intronic | 13 | 1553 | Likely benign | 4 | [1.0000, 8.0000] |
+| intronic | 13 | 1553 | Benign | 4 | [0.0000, 9.0000] |
 | intronic | 13 | 1553 | No tier | 0 | [0.0000, 0.0000] |
-| loss_of_function | 1585 | 48 | Pathogenic | 426 | [395.0000, 461.0000] |
-| loss_of_function | 1585 | 48 | Likely pathogenic | 1131 | [1095.0000, 1163.0000] |
-| loss_of_function | 1585 | 48 | VUS | 73 | [58.0000, 88.0000] |
+| loss_of_function | 1585 | 48 | Pathogenic | 423 | [391.0000, 458.0000] |
+| loss_of_function | 1585 | 48 | Likely pathogenic | 1135 | [1098.0000, 1169.0000] |
+| loss_of_function | 1585 | 48 | VUS | 72 | [57.0000, 87.0000] |
 | loss_of_function | 1585 | 48 | Likely benign | 2 | [0.0000, 5.0000] |
 | loss_of_function | 1585 | 48 | Benign | 1 | [0.0000, 3.0000] |
 | loss_of_function | 1585 | 48 | No tier | 0 | [0.0000, 0.0000] |
 | missense | 162 | 1311 | Pathogenic | 0 | [0.0000, 0.0000] |
 | missense | 162 | 1311 | Likely pathogenic | 0 | [0.0000, 0.0000] |
-| missense | 162 | 1311 | VUS | 217 | [200.0000, 233.0000] |
-| missense | 162 | 1311 | Likely benign | 1252 | [1235.0000, 1269.0000] |
-| missense | 162 | 1311 | Benign | 4 | [1.0000, 8.0000] |
+| missense | 162 | 1311 | VUS | 212 | [196.0000, 228.0000] |
+| missense | 162 | 1311 | Likely benign | 1250 | [1233.0000, 1267.0000] |
+| missense | 162 | 1311 | Benign | 11 | [5.0000, 18.0000] |
 | missense | 162 | 1311 | No tier | 0 | [0.0000, 0.0000] |
 | synonymous | 0 | 4146 | Pathogenic | 0 | [0.0000, 0.0000] |
 | synonymous | 0 | 4146 | Likely pathogenic | 0 | [0.0000, 0.0000] |
-| synonymous | 0 | 4146 | VUS | 4146 | [4146.0000, 4146.0000] |
-| synonymous | 0 | 4146 | Likely benign | 0 | [0.0000, 0.0000] |
-| synonymous | 0 | 4146 | Benign | 0 | [0.0000, 0.0000] |
+| synonymous | 0 | 4146 | VUS | 4133 | [4125.0000, 4139.0000] |
+| synonymous | 0 | 4146 | Likely benign | 8 | [3.0000, 13.0000] |
+| synonymous | 0 | 4146 | Benign | 5 | [1.0000, 10.0000] |
 | synonymous | 0 | 4146 | No tier | 0 | [0.0000, 0.0000] |
 | splice_altering | 24 | 852 | Pathogenic | 0 | [0.0000, 0.0000] |
 | splice_altering | 24 | 852 | Likely pathogenic | 0 | [0.0000, 0.0000] |
-| splice_altering | 24 | 852 | VUS | 77 | [63.0000, 93.0000] |
-| splice_altering | 24 | 852 | Likely benign | 799 | [782.0000, 812.0000] |
-| splice_altering | 24 | 852 | Benign | 0 | [0.0000, 0.0000] |
+| splice_altering | 24 | 852 | VUS | 74 | [61.0000, 90.0000] |
+| splice_altering | 24 | 852 | Likely benign | 800 | [783.0000, 814.0000] |
+| splice_altering | 24 | 852 | Benign | 2 | [0.0000, 5.0000] |
 | splice_altering | 24 | 852 | No tier | 0 | [0.0000, 0.0000] |
 | utr_ncrna | 11 | 692 | Pathogenic | 0 | [0.0000, 0.0000] |
 | utr_ncrna | 11 | 692 | Likely pathogenic | 0 | [0.0000, 0.0000] |
-| utr_ncrna | 11 | 692 | VUS | 702 | [700.0000, 703.0000] |
-| utr_ncrna | 11 | 692 | Likely benign | 0 | [0.0000, 0.0000] |
-| utr_ncrna | 11 | 692 | Benign | 1 | [0.0000, 3.0000] |
+| utr_ncrna | 11 | 692 | VUS | 696 | [690.0000, 701.0000] |
+| utr_ncrna | 11 | 692 | Likely benign | 4 | [0.0000, 8.0000] |
+| utr_ncrna | 11 | 692 | Benign | 3 | [0.0000, 7.0000] |
 | utr_ncrna | 11 | 692 | No tier | 0 | [0.0000, 0.0000] |
 | other | 7 | 13 | Pathogenic | 0 | [0.0000, 0.0000] |
 | other | 7 | 13 | Likely pathogenic | 0 | [0.0000, 0.0000] |
@@ -109,18 +118,18 @@ Groups with fewer than 20 minority-label test records print `n too small` and co
 
 | Model group | Pathogenic | Benign | Minority | Non-VUS calls | Status |
 | --- | ---: | ---: | ---: | ---: | --- |
-| intronic | 13 | 1553 | 13 | 0 | n too small; prior-only |
-| loss_of_function | 1585 | 48 | 48 | 1560 | evaluated |
-| missense | 162 | 1311 | 162 | 1256 | evaluated |
-| synonymous | 0 | 4146 | 0 | 0 | n too small; prior-only |
-| splice_altering | 24 | 852 | 24 | 799 | evaluated |
-| utr_ncrna | 11 | 692 | 11 | 1 | n too small; prior-only |
+| intronic | 13 | 1553 | 13 | 8 | n too small; prior-only |
+| loss_of_function | 1585 | 48 | 48 | 1561 | evaluated |
+| missense | 162 | 1311 | 162 | 1261 | evaluated |
+| synonymous | 0 | 4146 | 0 | 13 | n too small; prior-only |
+| splice_altering | 24 | 852 | 24 | 802 | evaluated |
+| utr_ncrna | 11 | 692 | 11 | 7 | n too small; prior-only |
 | other | 7 | 13 | 7 | 0 | n too small; prior-only |
 
 | Model group | ACMG accuracy (95% CI) | ACMG sensitivity (95% CI) | ACMG specificity (95% CI) | Class-only accuracy (95% CI) | Class-only sensitivity (95% CI) | Class-only specificity (95% CI) |
 | --- | --- | --- | --- | --- | --- | --- |
-| loss_of_function | 0.9833 ([0.9814, 0.9853]) | 0.9993 ([0.9980, 1.0000]) | 0.0741 ([0.0000, 0.1852]) | 0.9827 ([0.9827, 0.9827]) | 1.0000 ([1.0000, 1.0000]) | 0.0000 ([0.0000, 0.0000]) |
-| missense | 0.9912 ([0.9912, 0.9912]) | 0.0000 ([0.0000, 0.0000]) | 1.0000 ([1.0000, 1.0000]) | 0.9912 ([0.9912, 0.9912]) | 0.0000 ([0.0000, 0.0000]) | 1.0000 ([1.0000, 1.0000]) |
+| loss_of_function | 0.9840 ([0.9821, 0.9859]) | 1.0000 ([1.0000, 1.0000]) | 0.1071 ([0.0000, 0.2143]) | 0.9821 ([0.9821, 0.9821]) | 1.0000 ([1.0000, 1.0000]) | 0.0000 ([0.0000, 0.0000]) |
+| missense | 0.9913 ([0.9913, 0.9913]) | 0.0000 ([0.0000, 0.0000]) | 1.0000 ([1.0000, 1.0000]) | 0.9913 ([0.9913, 0.9913]) | 0.0000 ([0.0000, 0.0000]) | 1.0000 ([1.0000, 1.0000]) |
 | splice_altering | 0.9950 ([0.9950, 0.9950]) | 0.0000 ([0.0000, 0.0000]) | 1.0000 ([1.0000, 1.0000]) | 0.9950 ([0.9950, 0.9950]) | 0.0000 ([0.0000, 0.0000]) | 1.0000 ([1.0000, 1.0000]) |
 
 ## Loss-of-function test records by predictor coverage
@@ -129,7 +138,7 @@ Accuracy is among non-VUS calls in each subset; tier-count confidence intervals 
 
 | Subset | Records | Non-VUS calls | Accuracy | Accuracy 95% CI | Tier counts (95% CI) |
 | --- | ---: | ---: | ---: | --- | --- |
-| predictor score | 696 | 662 | 0.9683 | [0.9637, 0.9743] | Pathogenic=426 ([400.0000, 450.0000]); Likely pathogenic=233 ([209.0000, 257.0000]); VUS=34 ([25.0000, 44.0000]); Likely benign=2 ([0.0000, 5.0000]); Benign=1 ([0.0000, 3.0000]); No tier=0 ([0.0000, 0.0000]) |
+| predictor score | 696 | 663 | 0.9698 | [0.9653, 0.9759] | Pathogenic=423 ([398.0000, 447.0000]); Likely pathogenic=237 ([213.0000, 261.0000]); VUS=33 ([23.0000, 43.0000]); Likely benign=2 ([0.0000, 5.0000]); Benign=1 ([0.0000, 3.0000]); No tier=0 ([0.0000, 0.0000]) |
 | no predictor score | 937 | 898 | 0.9944 | [0.9944, 0.9944] | Pathogenic=0 ([0.0000, 0.0000]); Likely pathogenic=898 ([885.0000, 909.0000]); VUS=39 ([28.0000, 52.0000]); Likely benign=0 ([0.0000, 0.0000]); Benign=0 ([0.0000, 0.0000]); No tier=0 ([0.0000, 0.0000]) |
 
 Most ClinVar loss-of-function labels were themselves assigned with PVS1, so these results are not independent evidence.
@@ -140,15 +149,15 @@ PVS1 points are capped at 4 in this run; all other evidence and thresholds are u
 
 | Tier | Default count (95% CI) | PVS1-capped count (95% CI) | Change (capped - default, 95% CI) |
 | --- | --- | --- | --- |
-| Pathogenic | 426 ([391.0000, 460.0000]) | 0 ([0.0000, 0.0000]) | -426 ([-460.0000, -392.0000]) |
-| Likely pathogenic | 1131 ([1090.0000, 1172.0000]) | 644 ([603.0000, 681.0000]) | -487 ([-555.0000, -422.0000]) |
-| VUS | 6801 ([6724.0000, 6891.0000]) | 7714 ([7631.0000, 7806.0000]) | 913 ([874.0000, 955.0000]) |
-| Likely benign | 2053 ([1972.0000, 2130.0000]) | 2053 ([1972.0000, 2130.0000]) | 0 ([0.0000, 0.0000]) |
-| Benign | 6 ([2.0000, 10.0000]) | 6 ([2.0000, 10.0000]) | 0 ([0.0000, 0.0000]) |
+| Pathogenic | 423 ([388.0000, 457.0000]) | 0 ([0.0000, 0.0000]) | -423 ([-457.0000, -389.0000]) |
+| Likely pathogenic | 1135 ([1095.0000, 1176.0000]) | 642 ([602.0000, 679.0000]) | -493 ([-561.0000, -428.0000]) |
+| VUS | 6765 ([6686.0000, 6852.0000]) | 7681 ([7599.0000, 7774.0000]) | 916 ([877.0000, 958.0000]) |
+| Likely benign | 2068 ([1991.0000, 2143.0000]) | 2068 ([1991.0000, 2143.0000]) | 0 ([0.0000, 0.0000]) |
+| Benign | 26 ([18.0000, 36.0000]) | 26 ([18.0000, 36.0000]) | 0 ([0.0000, 0.0000]) |
 | No tier | 0 ([0.0000, 0.0000]) | 0 ([0.0000, 0.0000]) | 0 ([0.0000, 0.0000]) |
 
-- Default non-VUS coverage: 34.7125%; PVS1-capped coverage: 25.9480%.
-- Default non-VUS accuracy: 0.9887 (95% CI [0.9853, 0.9923]); PVS1-capped accuracy: 0.9911 (95% CI [0.9874, 0.9945]); paired change: 0.0024 (95% CI [0.0000, 0.0048]).
+- Default non-VUS coverage: 35.0581%; PVS1-capped coverage: 26.2648%.
+- Default non-VUS accuracy: 0.9890 (95% CI [0.9855, 0.9926]); PVS1-capped accuracy: 0.9916 (95% CI [0.9879, 0.9949]); paired change: 0.0026 (95% CI [0.0002, 0.0048]).
 
 ## Current flag counts
 
@@ -156,31 +165,31 @@ These flags remain in acmg_table.tsv; counts can overlap.
 
 | Flag | Records | Percent of all records |
 | --- | ---: | ---: |
-| near_tier_boundary | 86025 | 90.2505% |
-| computational_conflict | 4251 | 4.4598% |
+| near_tier_boundary | 85535 | 89.7365% |
+| computational_conflict | 4259 | 4.4682% |
 | no_predictor_score | 4868 | 5.1071% |
 | prior_only_group | 28738 | 30.1496% |
 | no_alt | 46 | 0.0483% |
 
 ## High-priority review queue
 
-- Queue size: 7710 / 95318 records (8.0887%).
-- The high-priority queue is above the configured 5.00% warning level: 7710 / 95318 records (8.0887%). The largest overlapping reason is `tier_boundary_multiple_evidence_codes` with 5556 records (5.8289% of all records).
+- Queue size: 7963 / 95318 records (8.3541%).
+- The high-priority queue is above the configured 5.00% warning level: 7963 / 95318 records (8.3541%). The largest overlapping reason is `tier_boundary_multiple_evidence_codes` with 5804 records (6.0891% of all records).
 - Per-reason counts overlap when a record matches multiple priority rules; percentages use all feature-table records as the denominator.
 
 | Priority reason | Priority | Records | Percent of all records |
 | --- | --- | ---: | ---: |
-| computational_conflict | P1 | 4251 | 4.4598% |
-| loss_of_function_benign_evidence | P2 | 215 | 0.2256% |
-| tier_boundary_multiple_evidence_codes | P3 | 5556 | 5.8289% |
+| computational_conflict | P1 | 4259 | 4.4682% |
+| loss_of_function_benign_evidence | P2 | 236 | 0.2476% |
+| tier_boundary_multiple_evidence_codes | P3 | 5804 | 6.0891% |
 
 | Tier | Queued records | Percent of all records |
 | --- | ---: | ---: |
-| Pathogenic | 2120 | 2.2241% |
-| Likely pathogenic | 5191 | 5.4460% |
-| VUS | 112 | 0.1175% |
-| Likely benign | 276 | 0.2896% |
-| Benign | 11 | 0.0115% |
+| Pathogenic | 2090 | 2.1927% |
+| Likely pathogenic | 5172 | 5.4260% |
+| VUS | 122 | 0.1280% |
+| Likely benign | 548 | 0.5749% |
+| Benign | 31 | 0.0325% |
 | No tier | 0 | 0.0000% |
 
 See [acmg_rules.md](./acmg_rules.md) for rule definitions and configured values.

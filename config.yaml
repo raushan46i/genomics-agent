@@ -10,6 +10,20 @@ reference_fasta: /home/raushan/variant-ai/data/reference/GRCh38_chr22.fa
 output_dir: data/outputs
 db_path: data/genomics.db
 routing_table: config/routing.yaml
+gnomad:
+  release: "4.1.1"
+  chromosome: "chr22"
+  resource_table: resources/gnomad/gnomad_v4.1.1_chr22.tsv.gz
+  interval_merge_gap_bp: 1000
+  source_urls:
+    exomes: https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1.1/vcf/exomes/gnomad.exomes.v4.1.1.sites.chr22.vcf.bgz
+    genomes: https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1.1/vcf/genomes/gnomad.genomes.v4.1.1.sites.chr22.vcf.bgz
+  fields:
+    global_af: AF
+    popmax_group: grpmax
+    popmax_af: AF_grpmax
+    nhomalt: nhomalt
+    filter: FILTER
 
 # ---- Per-tool settings (tools/<naam>/run.py ko ye params milte hain) ----
 tools:
@@ -36,7 +50,17 @@ existing: {}
 
 acmg:
   model_path: models/m6_without_clinvar.joblib
-  population_af_fields: [AF_EXAC, AF_TGP, AF_ESP]
+  population_frequency:
+    source_priority: [gnomad, clinvar_info]
+    gnomad_found_fields: [gnomad_exomes_found, gnomad_genomes_found]
+    gnomad_highest_af_fields: [gnomad_exomes_AF_grpmax, gnomad_genomes_AF_grpmax]
+    gnomad_combine: maximum
+    clinvar_info_fields: [AF_EXAC, AF_TGP, AF_ESP]
+    source_labels:
+      gnomad: "gnomAD v4.1.1 AF_grpmax"
+      clinvar_info: "ClinVar INFO fallback"
+      gnomad_missing_af: "gnomAD entry, AF missing"
+      absent: "No AF available"
   points:
     very_strong: 8
     strong: 4

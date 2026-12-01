@@ -66,6 +66,37 @@ resources:
         sha256: "8f75d19f9668de6ea46c75ed4d10621d8cc24864c760f6c2028988f81a6ffeab"
         derivation: "tabix index generated locally for chr22 extraction"
 
+  - name: gnomad_chr22_v4_1_1
+    version: "4.1.1"
+    source_url: "https://gnomad.broadinstitute.org/downloads"
+    source_size_bytes: 13853331014
+    source_files:
+      - name: exomes
+        url: "https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1.1/vcf/exomes/gnomad.exomes.v4.1.1.sites.chr22.vcf.bgz"
+        size_bytes: 5079291100
+        official_md5: "4543f706701bc746bf291884fd277934"
+        index_url: "https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1.1/vcf/exomes/gnomad.exomes.v4.1.1.sites.chr22.vcf.bgz.tbi"
+        index_size_bytes: 22542
+        remote_tabix_verified: true
+      - name: genomes
+        url: "https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1.1/vcf/genomes/gnomad.genomes.v4.1.1.sites.chr22.vcf.bgz"
+        size_bytes: 8774039914
+        official_md5: "8018e6e02b9bf7ec97c3367928c7e105"
+        index_url: "https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1.1/vcf/genomes/gnomad.genomes.v4.1.1.sites.chr22.vcf.bgz.tbi"
+        index_size_bytes: 36652
+        remote_tabix_verified: true
+    files:
+      - path: resources/gnomad/gnomad_v4.1.1_chr22.tsv.gz
+        url: "derived from the official exomes and genomes VCF URLs above"
+        size_bytes: 2055430
+        sha256: "5ec5350d6e06a92d740444d5b16df5b9b2fa5b1fe5be8416f34749de7885c2ca"
+        derivation: "Exact (chrom, pos, ref, alt) join to normalized variants; multiallelic INFO values split by allele"
+      - path: resources/gnomad/gnomad_v4.1.1_chr22.tsv.gz.tbi
+        url: "generated locally from resources/gnomad/gnomad_v4.1.1_chr22.tsv.gz"
+        size_bytes: 9360
+        sha256: "c3d87b18b121258a61730ab79397308020c8bc92d79ce4ad0b81676c38873278"
+        derivation: "Tabix index for the compact chr22 allele table"
+
 annovar_databases:
   - name: hg38_refGene
     protocol: refGene
