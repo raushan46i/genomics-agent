@@ -1,12 +1,20 @@
-name: genomics-agent
-channels: [conda-forge, bioconda, defaults]
+name: genomics
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
 dependencies:
   - python=3.11
   - snakemake>=8
   - bcftools
   - htslib
-  - snpeff
+  - gsl
+  - snpeff>=5.1
   - lightgbm
   - scikit-learn
   - pyyaml
   - pytest
+  - pysam
+  - samtools
+  - openjdk=21
+  - pandas

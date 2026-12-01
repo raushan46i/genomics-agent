@@ -1,42 +1,94 @@
+schema_version: 1
+genome_build: GRCh38
+chromosome: "22"
 resources:
   - name: cadd_grch38_snvs
     version: "1.7"
-    url: "https://krishna.gs.washington.edu/download/CADD/v1.7/GRCh38/whole_genome_SNVs.tsv.gz"
-    source_file_size_bytes: 87473403655
-    chr22_file: "resources/cadd/CADD_v1.7_GRCh38_SNV_chr22.tsv.gz"
-    chr22_file_size_bytes: 1063329775
-    chr22_rows: 117479331
-    date_downloaded: "2026-11-30"
-    chr22_sha256: "1a9146ac49b8537b533815be1208d517f87f19c52cf546811bd0d1f81cd80af6"
+    source_url: "https://krishna.gs.washington.edu/download/CADD/v1.7/GRCh38/whole_genome_SNVs.tsv.gz"
+    source_size_bytes: 87473403655
+    files:
+      - path: resources/cadd/CADD_v1.7_GRCh38_SNV_chr22.tsv.gz
+        url: "https://krishna.gs.washington.edu/download/CADD/v1.7/GRCh38/whole_genome_SNVs.tsv.gz"
+        size_bytes: 1063329775
+        sha256: "1a9146ac49b8537b533815be1208d517f87f19c52cf546811bd0d1f81cd80af6"
+        derivation: "chr22 tabix region extraction; local bgzip output"
+      - path: resources/cadd/CADD_v1.7_GRCh38_SNV_chr22.tsv.gz.tbi
+        url: "https://krishna.gs.washington.edu/download/CADD/v1.7/GRCh38/whole_genome_SNVs.tsv.gz"
+        size_bytes: 37754
+        sha256: "e3b02bbee7cd9d0f3cd0a9856706f9f9125c1097d0c26ea1cdcc934cec0d2ee0"
+        derivation: "tabix index generated locally for chr22 extraction"
 
   - name: cadd_grch38_indels
-    version: "1.7, gnomAD genomes r4.0 indels"
-    url: "https://krishna.gs.washington.edu/download/CADD/v1.7/GRCh38/gnomad.genomes.r4.0.indel.tsv.gz"
-    source_file_size_bytes: 1257151321
-    chr22_file: "resources/cadd/CADD_v1.7_GRCh38_indel_chr22.tsv.gz"
-    chr22_file_size_bytes: 18949496
-    chr22_rows: 1691368
-    date_downloaded: "2026-11-30"
-    chr22_sha256: "b4d68a4cc096a4932e80d83ff9e5e36058893026379ef7373b527d4f91c98e16"
+    version: "1.7; gnomAD genomes r4.0 indels"
+    source_url: "https://krishna.gs.washington.edu/download/CADD/v1.7/GRCh38/gnomad.genomes.r4.0.indel.tsv.gz"
+    source_size_bytes: 1257151321
+    files:
+      - path: resources/cadd/CADD_v1.7_GRCh38_indel_chr22.tsv.gz
+        url: "https://krishna.gs.washington.edu/download/CADD/v1.7/GRCh38/gnomad.genomes.r4.0.indel.tsv.gz"
+        size_bytes: 18949496
+        sha256: "b4d68a4cc096a4932e80d83ff9e5e36058893026379ef7373b527d4f91c98e16"
+        derivation: "chr22 tabix region extraction; local bgzip output"
+      - path: resources/cadd/CADD_v1.7_GRCh38_indel_chr22.tsv.gz.tbi
+        url: "https://krishna.gs.washington.edu/download/CADD/v1.7/GRCh38/gnomad.genomes.r4.0.indel.tsv.gz"
+        size_bytes: 26226
+        sha256: "d8c64083208659c4f509ca29b9fab8c0b766b933689b39bffa53d0bb57b78db8"
+        derivation: "tabix index generated locally for chr22 extraction"
 
   - name: alphamissense_hg38
     version: "2023-09-19"
-    url: "https://zenodo.org/api/records/8208688/files/AlphaMissense_hg38.tsv.gz/content"
-    source_file_size_bytes: 642961469
-    chr22_file: "resources/alphamissense/AlphaMissense_hg38_chr22.tsv.gz"
-    chr22_file_size_bytes: 13008549
-    chr22_rows: 1481489
-    date_downloaded: "2026-11-30"
-    chr22_sha256: "726a80fc6a1e865750c86f177c6e3f77908d58f502cf9c65529e2f1db3bea763"
+    source_url: "https://zenodo.org/api/records/8208688/files/AlphaMissense_hg38.tsv.gz/content"
+    source_size_bytes: 642961469
+    files:
+      - path: resources/alphamissense/AlphaMissense_hg38_chr22.tsv.gz
+        url: "https://zenodo.org/api/records/8208688/files/AlphaMissense_hg38.tsv.gz/content"
+        size_bytes: 13008549
+        sha256: "726a80fc6a1e865750c86f177c6e3f77908d58f502cf9c65529e2f1db3bea763"
+        derivation: "hg38 chr22 records filtered from the upstream file"
+      - path: resources/alphamissense/AlphaMissense_hg38_chr22.tsv.gz.tbi
+        url: "https://zenodo.org/api/records/8208688/files/AlphaMissense_hg38.tsv.gz/content"
+        size_bytes: 11311
+        sha256: "48c2829c06e5fd744e79301f7c84e7e3857a2250c181c58de175b79940424525"
+        derivation: "tabix index generated locally for chr22 extraction"
 
   - name: dbscsnv11_hg38
-    version: "11"
-    url: "http://www.openbioinformatics.org/annovar/download/hg38_avdblist.txt.gz"
-    catalog_file: "hg38_dbscsnv11.txt.gz"
-    catalog_compressed_size_bytes: 95748552
-    downloaded_uncompressed_size_bytes: 562835991
-    chr22_file: "resources/dbscsnv/dbscSNV11_hg38_chr22.tsv.gz"
-    chr22_file_size_bytes: 1996392
-    chr22_rows: 319044
-    date_downloaded: "2026-11-30"
-    chr22_sha256: "9510496a94bcdcd5ef113c61802e34d1753dcd7011566b47e80f696723c63fd8"
+    version: "11; ANNOVAR catalog release 2019-12-05"
+    source_url: "http://www.openbioinformatics.org/annovar/download/hg38_dbscsnv11.txt.gz"
+    source_size_bytes: 95748552
+    files:
+      - path: resources/dbscsnv/dbscSNV11_hg38_chr22.tsv.gz
+        url: "http://www.openbioinformatics.org/annovar/download/hg38_dbscsnv11.txt.gz"
+        size_bytes: 1996392
+        sha256: "9510496a94bcdcd5ef113c61802e34d1753dcd7011566b47e80f696723c63fd8"
+        derivation: "chr22 records extracted from the ANNOVAR hg38 dbscSNV11 database"
+      - path: resources/dbscsnv/dbscSNV11_hg38_chr22.tsv.gz.tbi
+        url: "http://www.openbioinformatics.org/annovar/download/hg38_dbscsnv11.txt.gz"
+        size_bytes: 9916
+        sha256: "8f75d19f9668de6ea46c75ed4d10621d8cc24864c760f6c2028988f81a6ffeab"
+        derivation: "tabix index generated locally for chr22 extraction"
+
+annovar_databases:
+  - name: hg38_refGene
+    protocol: refGene
+    version: "2022-08-03"
+    source_url: "http://www.openbioinformatics.org/annovar/download/hg38_refGene.txt.gz"
+    source_size_bytes: 8594720
+    files:
+      - path: "/mnt/d/genome_project/annovar/annovar/humandb/hg38_refGene.txt"
+        url: "http://www.openbioinformatics.org/annovar/download/hg38_refGene.txt.gz"
+        size_bytes: 25673940
+        sha256: "7a475ea2f4410a99ffd234dd3fef534306de5f78f6257692544ad83bd2529e97"
+
+  - name: hg38_dbnsfp42a
+    protocol: dbnsfp42a
+    version: "4.2a; ANNOVAR catalog release 2021-07-09"
+    source_url: "http://www.openbioinformatics.org/annovar/download/hg38_dbnsfp42a.txt.gz"
+    source_size_bytes: 9997930328
+    files:
+      - path: "/mnt/d/genome_project/annovar/annovar/humandb/hg38_dbnsfp42a.txt"
+        url: "http://www.openbioinformatics.org/annovar/download/hg38_dbnsfp42a.txt.gz"
+        size_bytes: 48078700563
+        sha256: "0952f292bff581aa903bc0fa669b3cc190a283e5728da91fce806baa8f51f19b"
+      - path: "/mnt/d/genome_project/annovar/annovar/humandb/hg38_dbnsfp42a.txt.idx"
+        url: "http://www.openbioinformatics.org/annovar/download/hg38_dbnsfp42a.txt.idx.gz"
+        size_bytes: 19600915
+        sha256: "2de6e8c5c812448b973280263cd5e169914e6811ebe7ecf864e48c58ea3f7dbb"

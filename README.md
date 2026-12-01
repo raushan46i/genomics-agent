@@ -1,58 +1,142 @@
-# genomics-agent: automated genome interpretation workflow
+# Genomics agent
 
-One VCF in, one command, final result out. No manual per-tool runs.
+This repository contains a deterministic, Snakemake-driven variant annotation and evidence evaluation pipeline. The validated scope is **chr22 on hg38**. The language-model agent, VEP, liftover, multi-chromosome execution, and the 1000G demo are not built.
 
-## Folder map
-```
-config.yaml            <- only file you normally edit
-config/routing.yaml    <- router (M3) class table - match it with your synopsis
-tools/<name>/          <- one folder per tool
-    tool.yaml          <- what it consumes / produces
-    run.py             <- how to run it
-core/                  <- registry, dispatcher, SQLite store, CLI, router logic
-workflow/Snakefile     <- builds rules automatically from tools/*/tool.yaml
-data/input/            <- put sample.vcf.gz (+ .tbi) here
-data/outputs/<tool>/<chrom>/   <- every tool's output (files live here)
-data/genomics.db       <- SQLite: which tool made which output, where
-test/synthetic.vcf     <- one variant per router class + one malformed line
-tests/                 <- pytest
-```
+**Research use only; not for clinical decisions.** ACMG evidence is rule-based, PVS1 is automatic and not gene-checked, population frequencies may be absent, and ClinVar-derived predictor signals create circularity.
 
-## Run (WSL2 + Conda)
+## Run
+
+Run commands from the repository root in WSL2. `config.yaml` is the single runtime configuration file. Set its input, reference, ANNOVAR, and SnpEff paths for your machine.
+
 ```bash
-conda env create -f environment.yaml && conda activate genomics-agent
-pytest -q tests                                   # 7 tests should pass
-snakemake -n --cores 4 --snakefile workflow/Snakefile            # dry run
-snakemake --cores 4 --snakefile workflow/Snakefile               # real run
+source ~/miniconda3/etc/profile.d/conda.sh
+conda env create -f environment.yaml
+conda activate genomics
+pytest -q tests
+snakemake -n --cores 4 --snakefile workflow/Snakefile
+snakemake --cores 4 --snakefile workflow/Snakefile
 ```
-Resume after a failure: run the same command again.
 
-## Already did M1/M2 manually?
-Do not redo them. In `config.yaml`:
-```yaml
-existing:
-  normalise: /path/chr{chrom}.normalised.vcf.gz
-  snpeff:    /path/chr{chrom}.snpeff.vcf.gz
-  annovar:   /path/chr{chrom}.hg38_multianno.txt
-```
-Those tools are skipped (file is linked and recorded in the DB); later tools use it.
+For the already-created environment, activate it with:
 
-## Add a new tool
-1. `mkdir tools/mytool`
-2. `tool.yaml`: `consumes: [snpeff_vcf]`, `produces: {my_scores: scores.tsv}`
-3. `run.py`: `def run(inputs, out_dir, params): ... return {...}`
-No other file changes. The Snakefile finds it. Two tools may not produce the same data type.
-
-## Query outputs
 ```bash
-python -m core.cli list                 # tools and their inputs/outputs
-python -m core.cli artifacts            # everything recorded in SQLite
-python -m core.cli run --tool router --chrom 22 --config config.yaml   # one tool
+source ~/miniconda3/etc/profile.d/conda.sh && conda activate genomics
 ```
 
-## Status
-| Done and tested | Written, NOT yet tested on real data | Not built yet |
+The workflow discovers each tool from `tools/*/tool.yaml`; `workflow/Snakefile` builds the DAG and `rule all` requests the final report outputs. Existing M6 model artifacts under `models/` are reused when present together with their recorded metrics; that directory is intentionally not tracked. If the cache is absent, M6 is fit on TRAIN only. A successful repeated Snakemake command should report that all requested outputs are up to date.
+
+`scripts/demo.sh` checks configured inputs and external resources, runs the same Snakemake command, then prints the cohort report path.
+
+## One-time setup
+
+1. Install Miniconda and create the environment above.
+2. Register for ANNOVAR academic access at <https://www.openbioinformatics.org/annovar/annovar_download_form.php>. Download the archive using the link provided by ANNOVAR, then extract it in the path configured in `config.yaml`.
+3. Download the two configured ANNOVAR hg38 databases into the configured `humandb` directory:
+
+   ```bash
+   perl annotate_variation.pl -buildver hg38 -downdb -webfrom annovar refGene humandb/
+   perl annotate_variation.pl -buildver hg38 -downdb -webfrom annovar dbnsfp42a humandb/
+   ```
+
+4. Download the chr22 predictor resources. The commands below use the URLs recorded in [`resources/manifest.yaml`](resources/manifest.yaml); the CADD resources are queried by chromosome from their upstream tabix indexes.
+
+   ```bash
+   mkdir -p resources/cadd resources/alphamissense resources/dbscsnv
+   tabix -h https://krishna.gs.washington.edu/download/CADD/v1.7/GRCh38/whole_genome_SNVs.tsv.gz 22 | bgzip -c > resources/cadd/CADD_v1.7_GRCh38_SNV_chr22.tsv.gz
+   tabix -h https://krishna.gs.washington.edu/download/CADD/v1.7/GRCh38/gnomad.genomes.r4.0.indel.tsv.gz 22 | bgzip -c > resources/cadd/CADD_v1.7_GRCh38_indel_chr22.tsv.gz
+   tabix -f -s 1 -b 2 -e 2 resources/cadd/CADD_v1.7_GRCh38_SNV_chr22.tsv.gz
+   tabix -f -s 1 -b 2 -e 2 resources/cadd/CADD_v1.7_GRCh38_indel_chr22.tsv.gz
+   curl -L https://zenodo.org/api/records/8208688/files/AlphaMissense_hg38.tsv.gz/content -o /tmp/AlphaMissense_hg38.tsv.gz
+   gzip -cd /tmp/AlphaMissense_hg38.tsv.gz | awk -F '\t' 'BEGIN { OFS = FS } /^#/ || $1 == "chr22" { print }' | bgzip -c > resources/alphamissense/AlphaMissense_hg38_chr22.tsv.gz
+   tabix -f -s 1 -b 2 -e 2 resources/alphamissense/AlphaMissense_hg38_chr22.tsv.gz
+   perl /mnt/d/genome_project/annovar/annovar/annotate_variation.pl -buildver hg38 -downdb -webfrom annovar dbscsnv11 /mnt/d/genome_project/annovar/annovar/humandb/
+   gzip -cd /mnt/d/genome_project/annovar/annovar/humandb/hg38_dbscsnv11.txt.gz | awk -F '\t' 'BEGIN { OFS = FS } /^#/ || $1 == "22" { print }' | bgzip -c > resources/dbscsnv/dbscSNV11_hg38_chr22.tsv.gz
+   tabix -f -s 1 -b 2 -e 3 resources/dbscsnv/dbscSNV11_hg38_chr22.tsv.gz
+   ```
+
+   These chromosome-specific files and the active ANNOVAR database files are checksummed in the manifest. The full AlphaMissense source is larger than its chr22 slice; remove the temporary full download after producing the slice if disk space is limited.
+
+5. Confirm the paths in `config.yaml`: input VCF and index, hg38 reference FASTA, ANNOVAR executable/database directory, and SnpEff command/database. Resource files are expected under `resources/`.
+
+## Repository map
+
+```text
+config.yaml                    one runtime configuration
+config/routing.yaml             router class definitions
+core/                           registry, dispatcher, stores, M5/M6 model logic
+workflow/Snakefile              discovers tool rules and final targets
+tools/normalise/                M1 input preparation (the prep-input stage)
+tools/annovar/ tools/snpeff/    M2 annotation wrappers
+tools/router/                   M3 consequence router
+tools/cadd/                     CADD chr22 scoring
+tools/alphamissense/            AlphaMissense chr22 scoring
+tools/dbscsnv/                  dbscSNV chr22 scoring
+tools/dbnsfp_adapter/           dbNSFP 4.2a feature extraction
+tools/m5/                       M5 predictor calibration and baselines
+tools/m6/                       M6 LightGBM fusion
+tools/acmg/                     M7 deterministic ACMG evidence and review queue
+tools/report/                   per-variant and cohort HTML reports
+scripts/                        input preparation, report generation, demo
+data/input/                     labelled chr22 VCF and label table (local inputs)
+data/outputs/<tool>/22/         generated intermediate and final outputs
+models/                         local M6 model artifacts; not tracked
+resources/                       local predictor subsets; only the manifest is tracked
+reports/                         evaluation, evidence, and generated cohort reports
+docs/                            archived Phase 1 setup/execution documents
+tests/                           focused pytest suite
+```
+
+## Module status
+
+| Module | Purpose | Status |
 |---|---|---|
-| core (registry, dispatcher, store, CLI), Snakefile, router M3, tests | normalise, annovar, snpeff wrappers | M4 panels, M5 calibration, M6 fusion, M7 ACMG, agent, reports, evaluation, hg19->hg38 liftover |
+| M1 | Input preparation and normalization | done and tested |
+| M2 | ANNOVAR and SnpEff annotation | done and tested |
+| M3 | Variant routing | done and tested |
+| M4 | Predictor resources and score extraction | partial |
+| M5 | Score calibration and weighted baselines | done and tested |
+| M6 | LightGBM fusion and held-out evaluation | done and tested |
+| M7 | Deterministic ACMG evidence and review queue | done and tested |
+| M8 | Per-variant and cohort reports | done and tested |
+| M9 | Evaluation metrics and bootstrap intervals | done and tested |
+| LLM agent | Tool planning and generated clinical-style reasoning | not built |
 
-Check the real-tool wrappers on chr22 first (paths and genome name in `config.yaml`).
+VEP, liftover, multi-chromosome execution, and the 1000G demo are **not built (future work)**. The agent is not part of this deterministic pipeline; no LLM calls are made.
+
+## Measured results
+
+The current coverage, M9 held-out metrics, and ACMG evaluation below are generated from the existing reports rather than manually copied. Full tables and definitions are in [`reports/evaluation_summary.md`](reports/evaluation_summary.md), [`reports/phase3_m9_metrics.md`](reports/phase3_m9_metrics.md), and [`reports/phase4_acmg.md`](reports/phase4_acmg.md).
+
+<!-- GENERATED RESULTS START -->
+### Coverage definitions
+
+| Definition | Records | Percent of all records |
+|---|---:|---:|
+| Any predictor score | 90450 / 95318 | 94.8929% |
+| M6 model call | 62684 / 95318 | 65.7630% |
+| ACMG tier assigned, including VUS | 95272 / 95318 | 99.9517% |
+| ACMG non-VUS | 51808 / 95318 | 54.3528% |
+
+### Held-out prediction results
+
+| Model | View | Accuracy (95% CI) | MCC (95% CI) | AUC (95% CI) |
+|---|---|---|---|---|
+| Class-only baseline | all_labelled | 0.9746 ([0.9719, 0.9774]) | 0.9092 ([0.8994, 0.9197]) | 0.9819 ([0.9794, 0.9843]) |
+| M6 (iii) without ClinVar predictors | scored_only | 0.9762 ([0.9709, 0.9813]) | 0.9407 ([0.9272, 0.9533]) | 0.9958 ([0.9940, 0.9974]) |
+| M6 (iii) without ClinVar predictors | all_labelled | 0.9892 ([0.9872, 0.9912]) | 0.9622 ([0.9550, 0.9690]) | 0.9964 ([0.9952, 0.9976]) |
+
+### ACMG evidence evaluation
+
+| Method | Non-VUS calls | Accuracy (95% CI) | Sensitivity (95% CI) | Specificity (95% CI) |
+|---|---:|---|---|---|
+| ACMG | 3616 | 0.9887 ([0.9851, 0.9920]) | 0.9897 ([0.9845, 0.9942]) | 0.9879 ([0.9831, 0.9923]) |
+| Class-only baseline | 3616 | 0.9884 ([0.9848, 0.9917]) | 0.9903 ([0.9851, 0.9948]) | 0.9869 ([0.9816, 0.9918]) |
+
+Values are taken directly from the linked reports. ACMG calls are evidence-based and do not replace expert review.
+<!-- GENERATED RESULTS END -->
+
+## Limitations
+
+Only chr22/hg38 is covered. M4 has limited resource coverage; some records have no predictor score and some router groups are prior-only. The test set and positive-label counts are small in several groups. ClinVar-trained predictors introduce circularity; the VariationID split is a proxy for temporal separation, not a prospective cohort. PVS1 is automatic and not gene-checked, AF sources are old, and predictor annotations use dbNSFP 4.2a. VEP, liftover, multi-chromosome runs, and the LLM agent are not built.
+
+**Research use only; not for clinical decisions.**

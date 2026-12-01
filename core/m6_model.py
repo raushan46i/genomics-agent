@@ -39,6 +39,11 @@ MODEL_CONFIGS = (
         {item.name for item in PREDICTORS} - CLINVAR_DEPENDENT_PREDICTORS,
     ),
 )
+M6_REPORT_NAMES = {
+    "m6_with_router": "M6 (i) with router",
+    "m6_without_router": "M6 (ii) without router",
+    "m6_without_clinvar": "M6 (iii) without ClinVar predictors",
+}
 
 
 def _features(
@@ -84,10 +89,39 @@ def _classifier(seed: int) -> lgb.LGBMClassifier:
     )
 
 
+def _read_cached_training_metrics(path: str | Path) -> dict[str, dict[str, str]]:
+    text = Path(path).read_text(encoding="utf-8")
+    marker = "| Model | Selected parameters | Train CV AUC | OOF train AUC | OOF train MCC | OOF threshold | Saved model |"
+    try:
+        table = text.split(marker, 1)[1]
+    except IndexError as error:
+        raise ValueError(f"Cached M6 metrics table not found in {path}") from error
+
+    metrics = {}
+    for line in table.splitlines():
+        if not line.startswith("|"):
+            if metrics:
+                break
+            continue
+        columns = [column.strip() for column in line.strip("|").split("|")]
+        if not columns or columns[0] in {"---", "Model"} or set(columns[0]) <= {"-", ":"}:
+            continue
+        if len(columns) != 7:
+            raise ValueError(f"Malformed cached M6 metric row in {path}: {line}")
+        metrics[columns[0]] = {
+            "cv_auc": columns[2],
+            "oof_auc": columns[3],
+            "oof_threshold_mcc": columns[4],
+        }
+    return metrics
+
+
 def fit_m6_models(
     feature_rows: list[dict[str, str]],
     model_dir: str | Path = "models",
     seed: int = 20250308,
+    reuse_existing: bool = False,
+    cached_metrics_path: str | Path | None = None,
 ) -> dict[str, object]:
     """Fit all three variants before reading any test labels or predicting test rows."""
     rows = [dict(row) for row in feature_rows]
@@ -120,8 +154,50 @@ def fit_m6_models(
     output_dir = Path(model_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    cached_metrics: dict[str, dict[str, str]] = {}
+    if reuse_existing:
+        if cached_metrics_path is None:
+            raise ValueError("A cached M6 report is required when reusing model artifacts")
+        cached_metrics = _read_cached_training_metrics(cached_metrics_path)
+
     fitted: dict[str, dict[str, object]] = {}
     for name, include_router, predictor_names in MODEL_CONFIGS:
+        artifact_path = output_dir / f"{name}.joblib"
+        if reuse_existing:
+            if not artifact_path.is_file():
+                raise FileNotFoundError(f"Requested cached M6 model is missing: {artifact_path}")
+            artifact = joblib.load(artifact_path)
+            expected_predictors = sorted(predictor_names)
+            if (
+                artifact.get("seed") != seed
+                or artifact.get("include_router") != include_router
+                or artifact.get("predictor_names") != expected_predictors
+                or M6_REPORT_NAMES[name] not in cached_metrics
+            ):
+                raise ValueError(f"Cached M6 model does not match the current setup: {artifact_path}")
+            estimator = artifact["estimator"]
+            booster = estimator.booster_
+            importance_rows = [
+                {"feature": feature, "gain": f"{float(gain):.8f}"}
+                for feature, gain in zip(
+                    booster.feature_name(),
+                    booster.feature_importance(importance_type="gain"),
+                )
+            ]
+            fitted[name] = {
+                **artifact,
+                "params": {
+                    key: estimator.get_params()[key]
+                    for key in ("learning_rate", "min_child_samples", "n_estimators", "num_leaves")
+                },
+                "cv_auc": float(cached_metrics[M6_REPORT_NAMES[name]]["cv_auc"]),
+                "oof_auc": float(cached_metrics[M6_REPORT_NAMES[name]]["oof_auc"]),
+                "oof_threshold_mcc": cached_metrics[M6_REPORT_NAMES[name]]["oof_threshold_mcc"],
+                "importance_rows": importance_rows,
+                "artifact_path": str(artifact_path),
+            }
+            continue
+
         router_categories = (
             sorted({model_group(row["router_class"]) for row in training})
             if include_router
@@ -163,7 +239,6 @@ def fit_m6_models(
             }
             for feature, gain in zip(training_features.columns, importance)
         ]
-        artifact_path = output_dir / f"{name}.joblib"
         joblib.dump(
             {
                 "estimator": estimator,

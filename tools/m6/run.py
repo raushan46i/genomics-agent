@@ -660,10 +660,20 @@ def _report(
 
 def run(inputs, out_dir, params):
     feature_rows = _read_rows(inputs["m5_features"])
+    model_dir = REPO_ROOT / "models"
+    cached_metrics_path = REPO_ROOT / "reports" / "phase3_m9_metrics.md"
+    model_paths = [model_dir / f"{name}.joblib" for name, _, _ in MODEL_CONFIGS]
+    reuse_existing = all(path.is_file() for path in model_paths) and cached_metrics_path.is_file()
+    if reuse_existing:
+        print("Reusing existing M6 model artifacts; training skipped.")
+    else:
+        print("Complete M6 model cache not found; fitting models on TRAIN.")
     m6_result = fit_m6_models(
         feature_rows,
-        model_dir=REPO_ROOT / "models",
+        model_dir=model_dir,
         seed=SEED,
+        reuse_existing=reuse_existing,
+        cached_metrics_path=cached_metrics_path if reuse_existing else None,
     )
 
     router_class_order = list(
@@ -736,7 +746,12 @@ def run(inputs, out_dir, params):
     )
     metrics_path = Path(out_dir) / "m6_metrics.tsv"
     _write_tsv(metrics_path, METRIC_COLUMNS, overall_rows)
-    print(f"trained 3 M6 variants with seed {SEED}; train rows={m6_result['train_labelled']}")
-    print(f"saved M6 models under {REPO_ROOT / 'models'}")
+    action = "reused and evaluated" if reuse_existing else "trained"
+    print(
+        f"{action} 3 M6 variants with seed {SEED}; "
+        f"train rows={m6_result['train_labelled']}"
+    )
+    artifact_action = "reused existing" if reuse_existing else "saved"
+    print(f"{artifact_action} M6 models under {model_dir}")
     print(f"wrote {report_path} and {metrics_path}")
     return {"m6_metrics": str(metrics_path)}

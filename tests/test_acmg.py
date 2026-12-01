@@ -12,7 +12,7 @@ from tools.acmg.run import (
     review_reasons,
     score_variant,
 )
-from tools.report.run import render_variant_page
+from tools.report.run import render_cohort_report, render_variant_page
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -285,3 +285,40 @@ def test_cohort_template_has_no_hard_coded_numbers():
 
     text_content = re.sub(r"<[^>]*>", "", template)
     assert re.search(r"\d", text_content) is None
+
+
+def test_cohort_report_has_reproducible_coverage_and_acmg_sections():
+    full_config = yaml.safe_load((REPO_ROOT / "config.yaml").read_text())
+    acmg_rows = [
+        {
+            "tier": "VUS",
+            "split": "train",
+            "predictor_score_available": "1",
+            "M6_without_ClinVar_probability": "0.5",
+        },
+        {
+            "tier": "Likely benign",
+            "split": "test",
+            "predictor_score_available": "0",
+            "M6_without_ClinVar_probability": "",
+        },
+    ]
+    feature_rows = [
+        {"router_class": "missense", "split": "train"},
+        {"router_class": "splice_altering", "split": "test"},
+    ]
+
+    report = render_cohort_report(acmg_rows, feature_rows, full_config, "22")
+
+    assert "All records" in report
+    assert "Test split only" in report
+    assert "training records (in-sample) and is not for evaluation" in report
+    assert "The weighted baselines are in that report" in report
+    assert "Within loss_of_function" in report
+    assert "Pathogenic/Likely pathogenic ACMG calls" in report
+    assert "ACMG is not consistently better than the class-only baseline" in report
+    assert "PM2 absent-AF usage" in report
+    assert "High-priority review queue" in report
+    assert "not significantly different by the reported intervals" in report
+    assert "do not include a direct pairwise significance test" in report
+    assert "0.9705-0.9764" not in report

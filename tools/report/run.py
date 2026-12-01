@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import gzip
 import html
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -53,6 +54,67 @@ def _section(title: str, content: str, intro: str = "") -> str:
 
 def _format_number(value: float | None) -> str:
     return "Not scored" if value is None else f"{value:.8g}"
+
+
+def _format_ci(value: str) -> str:
+    value = value.strip()
+    bracketed = re.fullmatch(r"\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]", value)
+    if bracketed:
+        return f"[{bracketed.group(1)}, {bracketed.group(2)}]"
+    interval = re.fullmatch(r"(-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)", value)
+    if interval:
+        return f"[{interval.group(1)}, {interval.group(2)}]"
+    return value
+
+
+def _format_ci_rows(rows: list[list[object]], ci_columns: set[int]) -> list[list[object]]:
+    return [
+        [
+            _format_ci(str(value)) if index in ci_columns and value not in ("", "NA") else value
+            for index, value in enumerate(row)
+        ]
+        for row in rows
+    ]
+
+
+def _markdown_tables(text: str, heading: str) -> list[list[dict[str, str]]]:
+    if heading not in text:
+        raise ValueError(f"Report section not found: {heading}")
+    section = text.split(heading, 1)[1]
+    tables: list[list[dict[str, str]]] = []
+    current: list[str] = []
+    for line in section.splitlines():
+        if line.startswith("## "):
+            break
+        if line.strip().startswith("|"):
+            current.append(line.strip())
+        elif current:
+            if len(current) >= 2:
+                headers = [cell.strip() for cell in current[0].strip("|").split("|")]
+                rows = []
+                for table_line in current[1:]:
+                    values = [cell.strip() for cell in table_line.strip("|").split("|")]
+                    if all(set(value) <= {"-", ":"} for value in values):
+                        continue
+                    if len(values) != len(headers):
+                        raise ValueError(f"Malformed Markdown table under {heading}: {table_line}")
+                    rows.append(dict(zip(headers, values)))
+                tables.append(rows)
+            current = []
+    if current and len(current) >= 2:
+        headers = [cell.strip() for cell in current[0].strip("|").split("|")]
+        rows = []
+        for table_line in current[1:]:
+            values = [cell.strip() for cell in table_line.strip("|").split("|")]
+            if all(set(value) <= {"-", ":"} for value in values):
+                continue
+            if len(values) != len(headers):
+                raise ValueError(f"Malformed Markdown table under {heading}: {table_line}")
+            rows.append(dict(zip(headers, values)))
+        tables.append(rows)
+    if not tables:
+        raise ValueError(f"Markdown tables not found under {heading}")
+    return tables
 
 
 def _read_genes(path: str | Path) -> dict[str, str]:
@@ -225,27 +287,26 @@ def _coverage_rows(
     acmg_rows: list[dict[str, str]],
     config: dict,
 ) -> list[list[object]]:
-    total = len(acmg_rows)
+    test_rows = [row for row in acmg_rows if row["split"] == "test"]
     non_vus = {config["acmg"]["tier_names"][key] for key in NON_VUS_KEYS}
+
+    def format_count(rows: list[dict[str, str]], predicate) -> str:
+        count = sum(predicate(row) for row in rows)
+        return f"{count} / {len(rows)} ({100 * count / len(rows):.4f}%)" if rows else "0 / 0 (NA)"
+
     definitions = (
-        (
-            "Any predictor score",
-            sum(row["predictor_score_available"] == "1" for row in acmg_rows),
-        ),
-        (
-            "M6 model call",
-            sum(bool(row["M6_without_ClinVar_probability"]) for row in acmg_rows),
-        ),
-        ("ACMG tier assigned, including VUS", sum(bool(row["tier"]) for row in acmg_rows)),
-        ("ACMG non-VUS", sum(row["tier"] in non_vus for row in acmg_rows)),
+        ("Any predictor score", lambda row: row["predictor_score_available"] == "1"),
+        ("M6 model call", lambda row: bool(row["M6_without_ClinVar_probability"])),
+        ("ACMG tier assigned, including VUS", lambda row: bool(row["tier"])),
+        ("ACMG non-VUS", lambda row: row["tier"] in non_vus),
     )
     return [
         [
             label,
-            f"{count} / {total}",
-            f"{100 * count / total:.4f}%" if total else "NA",
+            format_count(acmg_rows, predicate),
+            format_count(test_rows, predicate),
         ]
-        for label, count in definitions
+        for label, predicate in definitions
     ]
 
 
@@ -287,6 +348,7 @@ def _metric_tables() -> tuple[list[list[object]], list[list[object]], list[list[
             row["Delta AUC 95% CI"],
         ]
         for row in uplift
+        if row["Model"].startswith("M6 ")
     ]
     group_rows = [
         [
@@ -317,24 +379,136 @@ def _metric_tables() -> tuple[list[list[object]], list[list[object]], list[list[
         ]
         for row in phase4
     ]
+    overall_rows = _format_ci_rows(overall_rows, {3, 5, 7})
+    uplift_rows = _format_ci_rows(uplift_rows, {3, 5})
+    group_rows = _format_ci_rows(group_rows, {3, 5, 7})
+    phase4_rows = _format_ci_rows(phase4_rows, {3, 5, 7})
     return overall_rows, uplift_rows, group_rows, phase4_rows
 
 
-def _limitations_html(m9_text: str) -> str:
-    rows = _markdown_table(m9_text, "## Overall held-out test metrics")
-    baseline = next(
-        row
-        for row in rows
-        if row["Model"] == "Class-only baseline" and row["View"] == "all_labelled"
+def _find_row(rows: list[dict[str, str]], **match: str) -> dict[str, str]:
+    for row in rows:
+        if all(row.get(key) == value for key, value in match.items()):
+            return row
+    raise ValueError(f"Report row not found: {match}")
+
+
+def _ci_bounds(value: str) -> tuple[float, float] | None:
+    normalized = _format_ci(value)
+    match = re.fullmatch(r"\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]", normalized)
+    return (float(match.group(1)), float(match.group(2))) if match else None
+
+
+def _acmg_context(phase4_text: str) -> tuple[str, str, str]:
+    group_tables = _markdown_tables(phase4_text, "## Within-group non-VUS metrics")
+    group_counts = group_tables[0]
+    group_metrics = group_tables[1]
+    lof = _find_row(group_metrics, **{"Model group": "loss_of_function"})
+    missense_counts = _find_row(group_counts, **{"Model group": "missense"})
+    splice_counts = _find_row(group_counts, **{"Model group": "splice_altering"})
+    missense_metrics = _find_row(group_metrics, **{"Model group": "missense"})
+    splice_metrics = _find_row(group_metrics, **{"Model group": "splice_altering"})
+    tier_tables = _markdown_tables(phase4_text, "## Tier counts by modeling group")
+    tier_rows = tier_tables[0]
+
+    def pathogenic_tier_calls(group: str) -> int:
+        return sum(
+            int(row["Records"])
+            for row in tier_rows
+            if row["Model group"] == group
+            and row["Tier"] in {"Pathogenic", "Likely pathogenic"}
+        )
+
+    def metrics_for(row: dict[str, str], prefix: str) -> str:
+        return "; ".join(
+            f"{metric}: {_format_ci(row[f'{prefix} {metric} (95% CI)'])}"
+            for metric in ("accuracy", "sensitivity", "specificity")
+        )
+
+    missense_sensitivity = _format_ci(
+        missense_metrics["ACMG sensitivity (95% CI)"]
     )
+    splice_sensitivity = _format_ci(splice_metrics["ACMG sensitivity (95% CI)"])
+    details = (
+        f"Within loss_of_function, ACMG {metrics_for(lof, 'ACMG')}; "
+        f"class-only {metrics_for(lof, 'Class-only')}. "
+        f"Missense test counts were {missense_counts['Pathogenic']} pathogenic and "
+        f"{missense_counts['Benign']} benign labels, with {pathogenic_tier_calls('missense')} "
+        f"Pathogenic/Likely pathogenic ACMG calls and sensitivity {missense_sensitivity}. "
+        f"Splice-altering counts were {splice_counts['Pathogenic']} pathogenic and "
+        f"{splice_counts['Benign']} benign labels, with {pathogenic_tier_calls('splice_altering')} "
+        f"Pathogenic/Likely pathogenic ACMG calls and sensitivity {splice_sensitivity}."
+    )
+
+    evidence_usage = re.search(
+        r"PM2 was applied because all configured AF fields were absent for "
+        r"([^\n]+)\.",
+        phase4_text,
+    )
+    if not evidence_usage:
+        raise ValueError("PM2 usage share is missing from phase4_acmg.md")
+    queue = re.search(
+        r"- Queue size: (\d+ / \d+ records \([\d.]+%\))\.",
+        phase4_text,
+    )
+    if not queue:
+        raise ValueError("Review queue size is missing from phase4_acmg.md")
+    pm2_share = evidence_usage.group(1)
+    queue_size = queue.group(1)
+    return details, pm2_share, queue_size
+
+
+def _limitations_html(m9_text: str, phase4_text: str) -> str:
+    rows = _markdown_table(m9_text, "## Overall held-out test metrics")
+    baseline = _find_row(rows, Model="Class-only baseline", View="all_labelled")
+    weighted = _find_row(rows, Model="Task 9 weighted all", View="scored_only")
+    m6 = _find_row(rows, Model="M6 (i) with router", View="scored_only")
+    weighted_missense = _find_row(
+        _markdown_table(m9_text, "## Within-group scored-only test metrics"),
+        **{"Model group": "missense", "Model": "Task 9 weighted all"},
+    )
+    no_clinvar_missense = _find_row(
+        _markdown_table(m9_text, "## Within-group scored-only test metrics"),
+        **{"Model group": "missense", "Model": "Task 9 weighted no ClinVar"},
+    )
+    group_counts = _markdown_tables(
+        phase4_text, "## Within-group non-VUS metrics"
+    )[0]
+    missense_counts = _find_row(group_counts, **{"Model group": "missense"})
+    splice_counts = _find_row(group_counts, **{"Model group": "splice_altering"})
+    bounds_overlap = all(
+        (lambda a, b: a is not None and b is not None and max(a[0], b[0]) <= min(a[1], b[1]))(
+            _ci_bounds(m6[f"{metric} 95% CI"]),
+            _ci_bounds(weighted[f"{metric} 95% CI"]),
+        )
+        for metric in ("MCC", "AUC")
+    )
+    difference = {
+        metric: float(weighted_missense[metric]) - float(no_clinvar_missense[metric])
+        for metric in ("Accuracy", "MCC", "AUC")
+    }
     items = [
-        f"The class-only baseline MCC is {baseline['MCC']} ({baseline['MCC 95% CI']}).",
-        "ClinVar-trained predictors introduce circularity.",
-        "The VariationID time split is a proxy for temporal separation, not an independent prospective cohort.",
+        f"The class-only baseline MCC is {baseline['MCC']} "
+        f"({_format_ci(baseline['MCC 95% CI'])}).",
+        (
+            "Scored-only M6 (i) and Task 9 weighted-all intervals overlap for MCC and AUC; "
+            "they are not significantly different by the reported intervals, and the reports "
+            "do not include a direct pairwise significance test."
+            if bounds_overlap
+            else "The scored-only M6 (i) and Task 9 weighted-all intervals do not overlap for both MCC and AUC."
+        ),
+        (
+            "In the missense group, Task 9 weighted-all minus weighted-no-ClinVar differences "
+            f"were accuracy {difference['Accuracy']:.4f}, MCC {difference['MCC']:.4f}, "
+            f"and AUC {difference['AUC']:.4f}; the difference is consistent with circularity "
+            "from ClinVar-dependent predictors, not a causal estimate."
+        ),
+        f"The test split contains {baseline['Test labelled']} labelled records; positive-label counts are "
+        f"{missense_counts['Pathogenic']} for missense and {splice_counts['Pathogenic']} for splice-altering variants.",
+        "ClinVar-trained predictors introduce circularity; the VariationID time split is a proxy for temporal separation, not an independent prospective cohort.",
+        "Coverage is limited to chr22 and hg38; VEP, liftover, multi-chromosome runs, and the LLM agent are not built.",
         "Tiny and prior-only groups have limited metric support.",
-        "PVS1 is automatic and not gene-checked.",
-        "Population AF sources are old.",
-        "Predictor annotations use dbNSFP 4.2a.",
+        "PVS1 is automatic and not gene-checked; population AF sources are old; predictor annotations use dbNSFP 4.2a.",
     ]
     return "<ul>" + "".join(f"<li>{_display(item)}</li>" for item in items) + "</ul>"
 
@@ -377,7 +551,7 @@ def render_cohort_report(
         ],
     )
     coverage_table = _table(
-        ["Coverage definition", "Records / denominator", "Percent"],
+        ["Coverage definition", "All records", "Test split only"],
         _coverage_rows(acmg_rows, config),
     )
 
@@ -428,10 +602,32 @@ def render_cohort_report(
     phase4_text = (REPO_ROOT / "reports" / "phase4_acmg.md").read_text(
         encoding="utf-8"
     )
+    acmg_details, pm2_share, queue_size = _acmg_context(phase4_text)
+    phase4_overall = _markdown_table(
+        phase4_text, "## Evidence-based coverage and classification"
+    )
+    acmg_overall = _find_row(phase4_overall, Method="ACMG")
+    class_only_overall = _find_row(phase4_overall, Method="Class-only baseline")
+    acmg_comparison = (
+        "ACMG is not consistently better than the class-only baseline: overall "
+        f"sensitivity is {acmg_overall['Sensitivity']} "
+        f"({_format_ci(acmg_overall['Sensitivity 95% CI'])}) versus "
+        f"{class_only_overall['Sensitivity']} "
+        f"({_format_ci(class_only_overall['Sensitivity 95% CI'])}), while specificity is "
+        f"{acmg_overall['Specificity']} "
+        f"({_format_ci(acmg_overall['Specificity 95% CI'])}) versus "
+        f"{class_only_overall['Specificity']} "
+        f"({_format_ci(class_only_overall['Specificity 95% CI'])})."
+    )
     non_vus_line = next(
         line.strip("- ").rstrip(".")
         for line in phase4_text.splitlines()
         if line.startswith("- Non-VUS share:")
+    )
+    non_vus_line = re.sub(
+        r"95% CI\s*\[([-\d.]+),\s*([-\d.]+)\]",
+        r"95% CI [\1, \2]",
+        non_vus_line,
     )
     m9_text = (REPO_ROOT / "reports" / "phase3_m9_metrics.md").read_text(
         encoding="utf-8"
@@ -448,7 +644,9 @@ def render_cohort_report(
             _section(
                 "Coverage definitions",
                 coverage_table,
-                "Counts use all feature-table records as the denominator.",
+                "Each cell gives covered records / records in that split (percent). "
+                "For M6 model call and ACMG non-VUS, the all-records column includes "
+                "training records (in-sample) and is not for evaluation.",
             ),
             _section(
                 "M9 overall test metrics",
@@ -458,7 +656,9 @@ def render_cohort_report(
             _section(
                 "Uplift over class-only baseline",
                 uplift_table,
-                "Paired deltas and 95% CIs are read from phase3_m9_metrics.md.",
+                "Paired deltas and 95% CIs are read from phase3_m9_metrics.md. "
+                "The weighted baselines are in that report; their negative all-labelled "
+                "deltas result from counting unscored records as not covered.",
             ),
             _section(
                 "Within-group missense and splice results",
@@ -479,11 +679,15 @@ def render_cohort_report(
                         "Specificity 95% CI",
                     ],
                     phase4,
-                ),
+                )
+                + f"<p>{_display(acmg_comparison)}</p>"
+                + f"<p>{_display(acmg_details)}</p>"
+                + f"<p>PM2 absent-AF usage: {_display(pm2_share)}.</p>"
+                + f"<p>High-priority review queue: {_display(queue_size)}.</p>",
                 f"Evidence-based coverage: {non_vus_line}. Metrics and 95% CIs are read from "
                 "phase4_acmg.md.",
             ),
-            _section("Limitations", _limitations_html(m9_text)),
+            _section("Limitations", _limitations_html(m9_text, phase4_text)),
         )
     )
     template = Template(
