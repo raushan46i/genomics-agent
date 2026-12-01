@@ -97,6 +97,17 @@ resources:
         sha256: "c3d87b18b121258a61730ab79397308020c8bc92d79ce4ad0b81676c38873278"
         derivation: "Tabix index for the compact chr22 allele table"
 
+  - name: hg19_to_hg38_chain
+    version: "UCSC hg19ToHg38.over.chain.gz"
+    source_url: "https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz"
+    source_size_bytes: 227698
+    files:
+      - path: resources/liftover/hg19ToHg38.over.chain.gz
+        url: "https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz"
+        size_bytes: 227698
+        sha256: "5c0598e500ceb5a78c73086929e8ef993aec309bcafb595139b53d440b125a1d"
+        derivation: "Official UCSC hg19-to-hg38 chain file"
+
 annovar_databases:
   - name: hg38_refGene
     protocol: refGene

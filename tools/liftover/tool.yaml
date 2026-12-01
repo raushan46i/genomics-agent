@@ -1,0 +1,11 @@
+name: liftover
+description: Conditional hg19/GRCh37 to GRCh38 conversion for the 1000 Genomes chr22 sites VCF
+consumes: []
+produces:
+  lifted_vcf: lifted.vcf.gz
+  lifted_vcf_index: lifted.vcf.gz.tbi
+scope:
+  input_builds: [GRCh37, hg19]
+  target_build: GRCh38
+  chromosome: chr22
+  reference: config.reference_fasta

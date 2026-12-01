@@ -12,6 +12,8 @@ OUT = config.get("output_dir", "data/outputs")
 REG = registry.load_all("tools")
 if not config.get("intervar_enabled", False):
     REG.pop("intervar", None)
+if str(config.get("input_build", "GRCh38")).lower() not in {"grch37", "hg19"}:
+    REG.pop("liftover", None)
 PROD = registry.producers(REG)
 
 problems = registry.check(REG)
