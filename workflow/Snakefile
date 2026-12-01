@@ -10,6 +10,8 @@ CFG_FILE = (list(workflow.overwrite_configfiles) or list(workflow.configfiles))[
 CHROMS = [str(c) for c in config["chromosomes"]]
 OUT = config.get("output_dir", "data/outputs")
 REG = registry.load_all("tools")
+if not config.get("intervar_enabled", False):
+    REG.pop("intervar", None)
 PROD = registry.producers(REG)
 
 problems = registry.check(REG)

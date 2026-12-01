@@ -1,0 +1,6 @@
+name: intervar
+description: Optional InterVar ACMG comparison
+consumes: [normalised_vcf, m5_features, acmg_table]
+produces:
+  intervar_calls: intervar_calls.tsv
+  intervar_summary: intervar_summary.tsv

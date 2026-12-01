@@ -10,6 +10,7 @@ reference_fasta: /home/raushan/variant-ai/data/reference/GRCh38_chr22.fa
 output_dir: data/outputs
 db_path: data/genomics.db
 routing_table: config/routing.yaml
+intervar_enabled: false
 gnomad:
   release: "4.1.1"
   chromosome: "chr22"
@@ -33,6 +34,18 @@ tools:
     protocols: "refGene,dbnsfp42a"
     operations: "g,f"
     buildver: hg38
+  intervar:
+    dir: /mnt/d/genome_project/InterVar
+    conda_executable: /home/raushan/miniconda3/condabin/conda
+    environment: intervar_env
+    config_file: tools/intervar/config.ini
+    annovar_dir: /mnt/d/genome_project/annovar/annovar
+    humandb: /mnt/d/genome_project/annovar/annovar/humandb
+    intervar_db: /mnt/d/genome_project/InterVar/intervardb
+    sample_size: 2000
+    runtime_limit_hours: 2
+    seed: 20250308
+    bootstrap_replicates: 1000
   snpeff:
     genome: GRCh38.115       # wahi jo Project-I mein install kiya tha
     memory: 6g
