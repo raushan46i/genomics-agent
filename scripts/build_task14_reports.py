@@ -21,15 +21,19 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 NONCODING_CLASSES = {"intronic", "intergenic", "utr_ncrna"}
 RISK_COLUMNS = (
     "model",
+    "view",
     "subset",
     "test_records",
     "answered_records",
-    "max_coverage",
+    "native_coverage",
+    "curve_population_records",
     "rank_group",
     "curve_coverage",
     "risk",
     "aurc",
     "aurc_ci95",
+    "overall_error_rate",
+    "full_coverage_risk",
 )
 
 
@@ -225,22 +229,23 @@ def _m6_scores(
 
 
 def _risk_blocks(records: list[dict[str, object]]) -> tuple[list[float], np.ndarray, np.ndarray]:
-    answered = [
-        record for record in records
-        if record["answered"] and record["probability"] is not None
-    ]
-    if not answered:
-        return [], np.asarray([], dtype=np.int64), np.asarray([], dtype=np.int64)
+    if any(
+        not record["answered"]
+        or record["probability"] is None
+        or record["prediction"] is None
+        for record in records
+    ):
+        raise ValueError("Risk-coverage input must contain predictions for every record")
     confidence_groups: dict[float, list[int]] = defaultdict(list)
-    for index, record in enumerate(answered):
+    for index, record in enumerate(records):
         probability = float(record["probability"])
         confidence_groups[max(probability, 1.0 - probability)].append(index)
     confidences = sorted(confidence_groups, reverse=True)
-    labels = np.asarray([int(record["label"]) for record in answered], dtype=np.int8)
+    labels = np.asarray([int(record["label"]) for record in records], dtype=np.int8)
     predictions = np.asarray(
-        [int(record["prediction"]) for record in answered], dtype=np.int8
+        [int(record["prediction"]) for record in records], dtype=np.int8
     )
-    block_ids = np.empty(len(answered), dtype=np.int64)
+    block_ids = np.empty(len(records), dtype=np.int64)
     for block_id, confidence in enumerate(confidences):
         block_ids[confidence_groups[confidence]] = block_id
     errors = (labels != predictions).astype(np.int64)
@@ -281,45 +286,38 @@ def risk_curve(
         raise ValueError("Risk-coverage curve requires at least one test record")
     confidences, block_ids, errors = _risk_blocks(records)
     test_records = len(records)
-    answered_records = int(len(block_ids))
-    if not answered_records:
-        raise ValueError("Risk-coverage curve has no answered test records")
     block_counts = np.bincount(block_ids, minlength=len(confidences))
     block_errors = np.bincount(
         block_ids, weights=errors, minlength=len(confidences)
     ).astype(np.int64)
     points, aurc = _curve_from_counts(block_counts, block_errors, test_records)
+    coverages = [coverage for _rank, coverage, _risk in points]
+    overall_error_rate = float(errors.sum()) / test_records
+    if any(right < left for left, right in zip(coverages, coverages[1:])):
+        raise ValueError("Risk-coverage curve is not monotone in coverage")
+    if not coverages or not np.isclose(coverages[-1], 1.0):
+        raise ValueError("Risk-coverage curve does not end at coverage 1")
+    if not np.isclose(points[-1][2], overall_error_rate):
+        raise ValueError(
+            "Risk at coverage 1 does not equal the overall prediction error rate"
+        )
 
     labels = np.asarray([int(row["label"]) for row in records], dtype=np.int8)
     classes = [np.flatnonzero(labels == label) for label in (0, 1)]
     if any(len(indices) == 0 for indices in classes):
         raise ValueError("Risk-coverage bootstrap requires both test label classes")
-    answered_indices = np.asarray(
-        [
-            index
-            for index, row in enumerate(records)
-            if row["answered"] and row["probability"] is not None
-        ],
-        dtype=np.int64,
-    )
-    original_to_block = np.full(test_records, -1, dtype=np.int64)
-    original_to_error = np.zeros(test_records, dtype=np.int64)
-    original_to_block[answered_indices] = block_ids
-    original_to_error[answered_indices] = errors
     rng = np.random.default_rng(seed)
     bootstrap_aurc = []
     for _ in range(replicates):
         sample = np.concatenate(
             [rng.choice(indices, size=len(indices), replace=True) for indices in classes]
         )
-        sampled_blocks = original_to_block[sample]
-        included = sampled_blocks >= 0
         counts = np.bincount(
-            sampled_blocks[included], minlength=len(confidences)
+            block_ids[sample], minlength=len(confidences)
         )
         sampled_errors = np.bincount(
-            sampled_blocks[included],
-            weights=original_to_error[sample][included],
+            block_ids[sample],
+            weights=errors[sample],
             minlength=len(confidences),
         ).astype(np.int64)
         _sample_points, sample_area = _curve_from_counts(
@@ -329,10 +327,13 @@ def risk_curve(
     low, high = np.quantile(bootstrap_aurc, [0.025, 0.975])
     summary = {
         "test_records": str(test_records),
-        "answered_records": str(answered_records),
-        "max_coverage": f"{answered_records / test_records:.8f}",
+        "answered_records": str(test_records),
+        "native_coverage": "1.00000000",
+        "curve_population_records": str(test_records),
         "aurc": f"{aurc:.8f}",
         "aurc_ci95": f"[{low:.8f}, {high:.8f}]",
+        "overall_error_rate": f"{overall_error_rate:.8f}",
+        "full_coverage_risk": f"{points[-1][2]:.8f}",
     }
     curve_rows = [
         {
@@ -350,6 +351,29 @@ def risk_curve(
         for rank, coverage, risk in points
     )
     return curve_rows, summary
+
+
+def _all_labelled_scores(
+    model_predictions: list[dict[str, object]],
+    class_prior_predictions: list[dict[str, object]],
+) -> list[dict[str, object]]:
+    if len(model_predictions) != len(class_prior_predictions):
+        raise ValueError("Model and class-prior predictions must align")
+    combined = []
+    for model_row, prior_row in zip(model_predictions, class_prior_predictions):
+        if model_row["label"] != prior_row["label"]:
+            raise ValueError("Model and class-prior labels must align")
+        if model_row["answered"]:
+            combined.append(model_row)
+        else:
+            combined.append(
+                {
+                    **prior_row,
+                    "label": model_row["label"],
+                    "answered": True,
+                }
+            )
+    return combined
 
 
 def _bootstrap_seed(seed: int, key: str) -> int:
@@ -382,24 +406,65 @@ def _make_risk_reports(
             if row["router_class"] == "loss_of_function"
         ],
     }
+    all_labelled_m6 = _all_labelled_scores(m6_predictions, class_predictions)
     base_seed = int(config["acmg"]["bootstrap"]["seed"])
     replicates = int(config["acmg"]["bootstrap"]["replicates"])
     table_rows = []
     summaries = {}
     plotted_curves = []
     for subset, indices in subsets.items():
-        for model_name, predictions in (
-            ("M6 (iii) without ClinVar predictors", m6_predictions),
-            ("Class-only baseline", class_predictions),
+        native_m6_coverage = sum(
+            bool(m6_predictions[index]["answered"]) for index in indices
+        )
+        for model_name, view, predictions in (
+            (
+                "M6 (iii) without ClinVar predictors",
+                "covered_set",
+                m6_predictions,
+            ),
+            (
+                "M6 (iii) without ClinVar predictors",
+                "all_labelled",
+                all_labelled_m6,
+            ),
+            ("Class-only baseline", "covered_set", class_predictions),
+            ("Class-only baseline", "all_labelled", class_predictions),
         ):
-            key = f"{model_name}|{subset}"
-            records = [predictions[index] for index in indices]
+            key = f"{model_name}|{subset}|{view}"
+            selected = [predictions[index] for index in indices]
+            records = (
+                [row for row in selected if row["answered"]]
+                if view == "covered_set" and model_name.startswith("M6 ")
+                else selected
+            )
+            seed_key = (
+                f"{model_name}|{subset}"
+                if model_name == "Class-only baseline"
+                else key
+            )
             points, summary = risk_curve(
                 records,
-                _bootstrap_seed(base_seed, key),
+                _bootstrap_seed(base_seed, seed_key),
                 replicates,
             )
-            summary.update({"model": model_name, "subset": subset})
+            native_answered_records = (
+                native_m6_coverage
+                if model_name.startswith("M6 ")
+                else len(indices)
+            )
+            summary.update(
+                {
+                    "model": model_name,
+                    "view": view,
+                    "subset": subset,
+                    "test_records": str(len(indices)),
+                    "answered_records": str(native_answered_records),
+                    "native_coverage": (
+                        f"{native_answered_records / len(indices):.8f}"
+                    ),
+                    "curve_population_records": str(len(records)),
+                }
+            )
             summaries[key] = summary
             for point in points:
                 table_rows.append(
@@ -410,9 +475,7 @@ def _make_risk_reports(
                         **point,
                     }
                 )
-            plotted_curves.append(
-                {"key": key, "summary": summary, "points": points}
-            )
+            plotted_curves.append({"key": key, "summary": summary, "points": points})
     _write_tsv(tsv_path, RISK_COLUMNS, table_rows)
     _write_svg(svg_path, plotted_curves)
     report_dir = REPO_ROOT / "reports"
@@ -425,9 +488,13 @@ def _make_risk_reports(
 
 
 def _write_svg(path: Path, curves: list[dict[str, object]]) -> None:
-    width, height = 1000, 720
-    left, top, plot_width, plot_height = 85, 50, 820, 530
-    colors = ("#1f77b4", "#555555", "#d62728", "#888888", "#2ca02c", "#aaaaaa")
+    width, height = 1400, 740
+    left, top, plot_width, plot_height = 85, 50, 1200, 530
+    colors = (
+        "#1f77b4", "#4c78a8", "#555555", "#888888",
+        "#d62728", "#e45756", "#2ca02c", "#54a24b",
+        "#9467bd", "#b279a2", "#ff9da6", "#9d755d",
+    )
 
     def x_position(value: float) -> float:
         return left + value * plot_width
@@ -439,8 +506,8 @@ def _write_svg(path: Path, curves: list[dict[str, object]]) -> None:
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
         f'role="img" aria-labelledby="risk-title risk-desc">',
         "<title id=\"risk-title\">Test split risk-coverage curves</title>",
-        "<desc id=\"risk-desc\">M6 model iii and class-only baseline overall, "
-        "missense, and loss-of-function curves.</desc>",
+        "<desc id=\"risk-desc\">Covered-set and all-labelled M6 model iii and "
+        "class-only risk-coverage curves, overall, missense, and loss-of-function.</desc>",
         '<rect width="100%" height="100%" fill="white"/>',
     ]
     for tick in range(0, 11, 2):
@@ -470,21 +537,24 @@ def _write_svg(path: Path, curves: list[dict[str, object]]) -> None:
             f'<line x1="{left}" y1="{top}" x2="{left}" y2="{top + plot_height}" '
             f'stroke="#222"/>',
             f'<text x="{left + plot_width / 2}" y="{height - 20}" '
-            'text-anchor="middle" font-size="17">Coverage (fraction of test records answered)</text>',
+            'text-anchor="middle" font-size="17">Coverage (fraction within the defined population)</text>',
             f'<text x="22" y="{top + plot_height / 2}" transform="rotate(-90 22 '
             f'{top + plot_height / 2})" text-anchor="middle" font-size="17">Risk (error rate)</text>',
         )
     )
     legend_y = top + plot_height + 68
     for index, curve in enumerate(curves):
-        color = colors[index]
+        color = colors[index % len(colors)]
         summary = curve["summary"]
-        label = (
-            f"{summary['model']} - {summary['subset']} "
-            f"(AURC {float(summary['aurc']):.4f}, "
-            f"95% CI {summary['aurc_ci95']}, "
-            f"coverage {float(summary['max_coverage']):.1%})"
+        model_label = (
+            "M6 (iii)"
+            if summary["model"].startswith("M6 ")
+            else "Class-only"
         )
+        view_label = (
+            "covered-set" if summary["view"] == "covered_set" else "all-labelled"
+        )
+        label = f"{model_label} | {view_label} | {summary['subset']}"
         coordinates = " ".join(
             f"{x_position(float(point['curve_coverage'])):.2f},"
             f"{y_position(float(point['risk'])):.2f}"
@@ -497,7 +567,7 @@ def _write_svg(path: Path, curves: list[dict[str, object]]) -> None:
         column = index // 3
         row = index % 3
         y = legend_y + row * 22
-        x = left + column * 460
+        x = left + column * 320
         parts.append(
             f'<line x1="{x}" y1="{y - 4}" x2="{x + 25}" y2="{y - 4}" '
             f'stroke="{color}" stroke-width="3"/>'
@@ -964,11 +1034,28 @@ def _target_table(
     }
     vus_all_share = len(vus) / len(acmg_rows)
     vus_test_share = len(vus & test_ids) / len(test_ids)
-    summary_available = risk_summaries.get(
-        "M6 (iii) without ClinVar predictors|overall"
+    m6_covered_summary = risk_summaries.get(
+        "M6 (iii) without ClinVar predictors|overall|covered_set"
+    )
+    m6_all_labelled_summary = risk_summaries.get(
+        "M6 (iii) without ClinVar predictors|overall|all_labelled"
+    )
+    class_covered_summary = risk_summaries.get(
+        "Class-only baseline|overall|covered_set"
+    )
+    class_all_labelled_summary = risk_summaries.get(
+        "Class-only baseline|overall|all_labelled"
     )
     curve_exists = (
-        summary_available is not None
+        all(
+            summary is not None
+            for summary in (
+                m6_covered_summary,
+                m6_all_labelled_summary,
+                class_covered_summary,
+                class_all_labelled_summary,
+            )
+        )
         and (REPO_ROOT / "reports" / "risk_coverage.svg").is_file()
         and (REPO_ROOT / "reports" / "risk_coverage.tsv").is_file()
     )
@@ -1021,13 +1108,34 @@ def _target_table(
     mcc_target = row_source("Best MCC")["Project-II target"]
     mcc_threshold = float(re.search(r">\s*([\d.]+)", mcc_target).group(1))
     best_mcc_value = float(best_mcc["MCC"])
+    m6_iii_scored_mcc = next(
+        row for row in overall
+        if row["Model"] == "M6 (iii) without ClinVar predictors"
+        and row["View"] == "scored_only"
+    )
+    m6_iii_all_mcc = next(
+        row for row in overall
+        if row["Model"] == "M6 (iii) without ClinVar predictors"
+        and row["View"] == "all_labelled"
+    )
+    class_all_mcc = next(
+        row for row in overall
+        if row["Model"] == "Class-only baseline"
+        and row["View"] == "all_labelled"
+    )
     values["Best MCC"] = (
-        f"{best_mcc['Model']} scored-only MCC {best_mcc['MCC']} "
+        f"Best scored-only M6: {best_mcc['Model']} MCC {best_mcc['MCC']} "
         f"(95% CI [{best_mcc['MCC 95% CI'].replace('-', ', ', 1)}]); "
-        f"class-only baseline MCC {class_baseline['MCC']} "
-        f"(95% CI [{class_baseline['MCC 95% CI'].replace('-', ', ', 1)}]).",
+        f"M6 (iii) scored-only MCC {m6_iii_scored_mcc['MCC']} "
+        f"(95% CI [{m6_iii_scored_mcc['MCC 95% CI'].replace('-', ', ', 1)}]), "
+        f"all-labelled MCC {m6_iii_all_mcc['MCC']} "
+        f"(95% CI [{m6_iii_all_mcc['MCC 95% CI'].replace('-', ', ', 1)}]); "
+        f"class-only scored-only MCC {class_baseline['MCC']} "
+        f"(95% CI [{class_baseline['MCC 95% CI'].replace('-', ', ', 1)}]), "
+        f"all-labelled MCC {class_all_mcc['MCC']} "
+        f"(95% CI [{class_all_mcc['MCC 95% CI'].replace('-', ', ', 1)}]).",
         "met" if best_mcc_value > mcc_threshold else "not met",
-        "M6 scored-only and class-only baseline use the same held-out view.",
+        "M6 scored-only and all-labelled values are shown separately; all-labelled includes prior-only predictions.",
     )
 
     auc_target = row_source("Best ROC-AUC")["Project-II target"]
@@ -1080,14 +1188,22 @@ def _target_table(
     )
     values["Coverage-accuracy curve"] = (
         (
-            f"Risk-coverage TSV/SVG generated; M6 (iii) overall coverage "
-            f"{float(summary_available['max_coverage']):.4%}, AURC "
-            f"{summary_available['aurc']} (95% CI {summary_available['aurc_ci95']})."
-            if curve_exists and summary_available
+            f"M6 (iii) covered-set AURC {m6_covered_summary['aurc']} "
+            f"(95% CI {m6_covered_summary['aurc_ci95']}); all-labelled AURC "
+            f"{m6_all_labelled_summary['aurc']} "
+            f"(95% CI {m6_all_labelled_summary['aurc_ci95']}). "
+            f"Native M6 coverage: {m6_all_labelled_summary['answered_records']} / "
+            f"{m6_all_labelled_summary['test_records']} "
+            f"({float(m6_all_labelled_summary['native_coverage']):.4%}). "
+            f"Class-only covered-set AURC {class_covered_summary['aurc']} "
+            f"(95% CI {class_covered_summary['aurc_ci95']}); all-labelled AURC "
+            f"{class_all_labelled_summary['aurc']} "
+            f"(95% CI {class_all_labelled_summary['aurc_ci95']})."
+            if curve_exists
             else "Risk-coverage curve or AURC output is missing."
         ),
         "met" if curve_exists else "not met",
-        "Curves are computed on the held-out test split and include M6 (iii) and the class-only baseline.",
+        "Covered-set coverage is normalized within records answered by the model; all-labelled fills M6-unanswered records with router-group TRAIN prevalence.",
     )
     values["Uncertain-significance calls"] = (
         f"VUS share: all records {100 * vus_all_share:.4f}%; "

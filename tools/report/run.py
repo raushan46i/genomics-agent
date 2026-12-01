@@ -561,24 +561,30 @@ def render_cohort_report(
         risk_rows = _read_tsv(risk_coverage_tsv)
         unique_curves = {}
         for row in risk_rows:
-            unique_curves.setdefault((row["model"], row["subset"]), row)
+            unique_curves.setdefault(
+                (row["model"], row["view"], row["subset"]), row
+            )
         risk_table = _table(
             [
                 "Model",
+                "Curve definition",
                 "Subset",
-                "Answered / test",
-                "Maximum coverage",
+                "Model-native answers / test",
+                "Model-native coverage",
                 "AURC",
                 "AURC 95% CI",
+                "Risk at coverage 1",
             ],
             [
                 [
                     row["model"],
+                    row["view"].replace("_", "-"),
                     row["subset"],
                     f"{row['answered_records']} / {row['test_records']}",
-                    f"{100 * float(row['max_coverage']):.4f}%",
+                    f"{100 * float(row['native_coverage']):.4f}%",
                     row["aurc"],
                     row["aurc_ci95"],
+                    row["full_coverage_risk"],
                 ]
                 for row in unique_curves.values()
             ],
@@ -587,8 +593,13 @@ def render_cohort_report(
             "Test-set risk-coverage curves",
             "<figure><figcaption>Coverage is the share of test records answered, "
             "ranked from highest calibrated confidence. Risk is the error rate "
-            "among answered records. AURC is the trapezoidal area over the "
-            "available coverage range; read it with the endpoint coverage.</figcaption>"
+            "among answered records. Formula: AURC = sum_i [(c_i - c_{i-1}) * "
+            "(r_i + r_{i-1}) / 2], with c_0 = r_0 = 0 and points grouped by tied "
+            "confidence. Covered-set coverage is normalized within the records "
+            "answered by the model. All-labelled coverage is normalized over every "
+            "labelled test record; M6-unanswered records use router-group TRAIN "
+            "prevalence. The class-only baseline answers all records, so its two "
+            "views coincide.</figcaption>"
             + risk_coverage_svg
             + "</figure>"
             + risk_table,
