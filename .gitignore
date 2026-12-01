@@ -9,3 +9,5 @@ data/outputs_smoketest_old/
 data/*.db
 models/
 data/outputs_before_final/
+resources/*
+!resources/manifest.yaml
