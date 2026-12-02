@@ -4,3 +4,14 @@ consumes: [acmg_table, review_queue, m5_features, snpeff_vcf, risk_coverage_tsv,
 produces:
   cohort_report: cohort.html
   variant_report_index: variants/index.tsv
+catalog:
+  version: "Project-local report generator"
+  sources:
+    - tools/report/run.py
+    - reports/phase4_acmg.md
+  license_note: "Repository does not declare a separate license for this project code."
+  trained_on:
+    clinvar: not_applicable
+    hgmd: not_applicable
+    note: "Reporting only; no predictive model."
+    references: [tools/report/run.py]

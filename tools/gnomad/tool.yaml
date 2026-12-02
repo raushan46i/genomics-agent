@@ -10,3 +10,14 @@ scope:
   match_fields: [chrom, pos, ref, alt]
   split_multiallelic_sites: true
   variant_types: [SNV, MNV, indel]
+catalog:
+  version: "4.1.1"
+  sources:
+    - https://gnomad.broadinstitute.org/downloads
+    - https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1/constraint/README.txt
+  license_note: "Specific release terms were not verified in the official page fetch for this inventory; check gnomAD terms before redistribution."
+  trained_on:
+    clinvar: not_applicable
+    hgmd: not_applicable
+    note: "Population-frequency resource; not a trained predictor."
+    references: [https://gnomad.broadinstitute.org/downloads]

@@ -4,3 +4,16 @@ consumes: [normalised_vcf, m5_features, acmg_table]
 produces:
   intervar_calls: intervar_calls.tsv
   intervar_summary: intervar_summary.tsv
+catalog:
+  version: "2.2.2 20210727"
+  sources:
+    - reports/phase6_intervar.md
+    - https://github.com/WGLab/InterVar
+  license_note: "InterVar is an optional comparison wrapper; external ANNOVAR databases and their terms are separate."
+  trained_on:
+    clinvar: not_applicable
+    hgmd: not_applicable
+    note: "Not a trained predictor; its interpretation criteria can use ClinVar-derived evidence (including PP5/BP6), as documented in the comparison report."
+    references:
+      - reports/phase6_intervar.md
+      - https://github.com/WGLab/InterVar

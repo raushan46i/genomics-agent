@@ -11,3 +11,17 @@ scope:
       feature_column: am_pathogenicity
       variant_types: [snv]
       router_classes: [missense]
+      score_range: "[0, 1]"
+catalog:
+  version: "2023-09-19"
+  sources:
+    - https://zenodo.org/records/8208688
+    - https://doi.org/10.1126/science.adg7492
+  license_note: "The dataset record is public; its specific reuse license was not confirmed in the accessed documentation."
+  trained_on:
+    clinvar: no
+    hgmd: not_documented
+    note: "The paper describes model predictions calibrated against a ClinVar validation set; this is calibration, not evidence that ClinVar was model-training data."
+    references:
+      - https://doi.org/10.1126/science.adg7492
+      - reports/phase3_m9_metrics.md

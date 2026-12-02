@@ -3,3 +3,14 @@ description: ANNOVAR table annotation
 consumes: [normalised_vcf]
 produces:
   annovar_table: annovar.hg38_multianno.txt
+catalog:
+  version: "Local ANNOVAR installation; version not recorded"
+  sources:
+    - https://annovar.openbioinformatics.org/en/latest/
+    - http://www.openbioinformatics.org/annovar/annovar_download_form.php
+  license_note: "ANNOVAR access requires registration; the downloaded databases have their own terms and are not redistributed by this wrapper."
+  trained_on:
+    clinvar: not_applicable
+    hgmd: not_applicable
+    note: "Annotation wrapper; dbNSFP scores are emitted by the separate dbnsfp_adapter tool."
+    references: [https://annovar.openbioinformatics.org/en/latest/]

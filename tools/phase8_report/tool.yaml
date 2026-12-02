@@ -3,3 +3,15 @@ description: Chr21 external validation against frozen chr22 models
 consumes: [normalised_vcf, routed_tsv, annovar_table, m5_features, m6_predictions, acmg_table, review_queue, snpeff_vcf]
 produces:
   phase8_report: phase8_chr21_external.md
+catalog:
+  version: "Project-local external validation report generator"
+  sources:
+    - tools/phase8_report/run.py
+    - reports/phase8_chr21_external.md
+  license_note: "Repository does not declare a separate license for this project code."
+  applicable_router_classes: [structural, loss_of_function, splice_altering, missense, inframe_indel, synonymous, utr_ncrna, intronic, intergenic, unclassified]
+  trained_on:
+    clinvar: not_applicable
+    hgmd: not_applicable
+    note: "Evaluation/reporting only; chr21 labels are not used to fit M5 or M6."
+    references: [reports/phase8_chr21_external.md]

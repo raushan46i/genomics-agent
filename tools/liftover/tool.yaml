@@ -9,3 +9,16 @@ scope:
   target_build: GRCh38
   chromosome: chr22
   reference: config.reference_fasta
+catalog:
+  version: "CrossMap 0.7.4; UCSC hg19ToHg38 chain"
+  sources:
+    - https://crossmap.readthedocs.io/en/latest/
+    - https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz
+  license_note: "CrossMap and the UCSC chain are external components; check each upstream license/terms for redistribution."
+  trained_on:
+    clinvar: not_applicable
+    hgmd: not_applicable
+    note: "Coordinate conversion; no predictive model."
+    references:
+      - https://crossmap.readthedocs.io/en/latest/
+      - https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz

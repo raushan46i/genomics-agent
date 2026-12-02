@@ -10,6 +10,8 @@ scope:
       label: SNVs present in the dbscSNV splice-site resource
       feature_column: dbscsnv_ada_score
       variant_types: [snv]
+      router_classes: [splice_altering]
+      score_range: "[0, 1]"
       source_dtype: dbscsnv_table
       eligibility_field: missing_reason
       eligible_values: ["", missing_numeric_score]
@@ -17,6 +19,20 @@ scope:
       label: SNVs present in the dbscSNV splice-site resource
       feature_column: dbscsnv_rf_score
       variant_types: [snv]
+      router_classes: [splice_altering]
+      score_range: "[0, 1]"
       source_dtype: dbscsnv_table
       eligibility_field: missing_reason
       eligible_values: ["", missing_numeric_score]
+catalog:
+  version: "11"
+  sources:
+    - http://www.openbioinformatics.org/annovar/download/hg38_dbscsnv11.txt.gz
+    - https://europepmc.org/articles/PMC4267638
+  license_note: "The ANNOVAR database download requires ANNOVAR access; a separate redistribution license was not confirmed."
+  trained_on:
+    clinvar: no
+    hgmd: yes
+    note: "The dbscSNV paper reports HGMD variants in its splice-altering positive set."
+    references:
+      - https://europepmc.org/articles/PMC4267638

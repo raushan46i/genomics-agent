@@ -10,7 +10,23 @@ scope:
       label: SNVs and small indels
       feature_column: cadd_raw
       variant_types: [snv, indel]
+      score_range: "not stated in source documentation"
+      router_classes: [loss_of_function, splice_altering, missense, inframe_indel, synonymous, utr_ncrna, intronic, intergenic, unclassified]
     cadd_phred:
       label: SNVs and small indels
       feature_column: cadd_phred
       variant_types: [snv, indel]
+      score_range: "not stated in source documentation"
+      router_classes: [loss_of_function, splice_altering, missense, inframe_indel, synonymous, utr_ncrna, intronic, intergenic, unclassified]
+catalog:
+  version: "1.7"
+  sources:
+    - https://cadd.gs.washington.edu/download
+    - https://cadd.gs.washington.edu/training
+  license_note: "CADD scores are available for non-commercial use; commercial use requires a license."
+  trained_on:
+    clinvar: no
+    hgmd: no
+    note: "The training documentation describes human-derived versus simulated variants, not ClinVar or HGMD training labels."
+    references:
+      - https://cadd.gs.washington.edu/training

@@ -1,6 +1,7 @@
 # Rules tools/*/tool.yaml se automatically bante hain.
 # Naya tool = naya folder; Snakefile chhedna nahi padta.
 import sys
+from pathlib import Path
 sys.path.insert(0, ".")
 from core import registry
 from core.chromosome import resolve_chromosome_config
@@ -40,10 +41,30 @@ def out_path(tool, dtype):
 
 consumed = {d for m in REG.values() for d in m["consumes"]}
 FINAL = [(n, d) for n, m in REG.items() for d in m["produces"] if d not in consumed]
+REGISTRY_TARGET = "registry/tool_registry.json"
+TOOL_METADATA = sorted(str(path) for path in Path("tools").glob("*/tool.yaml"))
+
+rule build_tool_registry:
+    input:
+        tool_yamls=TOOL_METADATA,
+        routing="config/routing.yaml",
+        directions="reports/m5_directions.tsv",
+        schema="registry/tool_registry.schema.json",
+        generator="scripts/build_tool_registry.py"
+    output:
+        registry=REGISTRY_TARGET
+    shell:
+        "python scripts/build_tool_registry.py --tools-dir tools "
+        "--routing {input.routing:q} --directions {input.directions:q} "
+        "--schema {input.schema:q} --output {output.registry:q}"
 
 rule all:
     input:
-        [expand(out_path(n, d), chrom=CHROMS) for n, d in FINAL]
+        [REGISTRY_TARGET] + [
+            out_path(n, d).replace("{chrom}", chrom)
+            for n, d in FINAL
+            for chrom in CHROMS
+        ]
 
 INPUT_TEMPLATE = config.get("chromosome_templates", {}).get(
     "input_vcf", "data/input/clinvar_chr{chrom}.vcf.gz"

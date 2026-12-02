@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tool_registry.schema.json",
+  "title": "Genomics agent tool registry",
+  "type": "object",
+  "required": ["schema_version", "generated_from", "tools"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "generated_from": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "tools": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/tool"
+      }
+    }
+  },
+  "$defs": {
+    "training": {
+      "type": "object",
+      "required": ["clinvar", "hgmd", "note", "references"],
+      "additionalProperties": false,
+      "properties": {
+        "clinvar": {
+          "enum": ["yes", "no", "not_documented", "not_applicable", "mixed"]
+        },
+        "hgmd": {
+          "enum": ["yes", "no", "not_documented", "not_applicable", "mixed"]
+        },
+        "note": {
+          "type": "string"
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "scoreField": {
+      "type": "object",
+      "required": [
+        "name",
+        "score_range",
+        "direction",
+        "source_direction",
+        "source_fields",
+        "calibrated_field",
+        "applicable_router_classes",
+        "training_data"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "score_range": {
+          "type": "string",
+          "minLength": 1
+        },
+        "direction": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_direction": {
+          "type": ["string", "null"]
+        },
+        "source_fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "calibrated_field": {
+          "type": ["string", "null"]
+        },
+        "applicable_router_classes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "training_data": {
+          "$ref": "#/$defs/training"
+        }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "required": [
+        "name",
+        "version",
+        "applicable_router_classes",
+        "score_fields",
+        "source",
+        "license_note",
+        "trained_on"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "applicable_router_classes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "score_fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/scoreField"
+          }
+        },
+        "source": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "license_note": {
+          "type": "string",
+          "minLength": 1
+        },
+        "trained_on": {
+          "$ref": "#/$defs/training"
+        }
+      }
+    }
+  }
+}

@@ -3,3 +3,14 @@ description: M3 - variant ko 9 classes mein route karta hai (config/routing.yaml
 consumes: [snpeff_vcf]
 produces:
   routed_tsv: routed.tsv
+catalog:
+  version: "Project-local consequence router"
+  sources:
+    - config/routing.yaml
+    - core/router_logic.py
+  license_note: "Repository does not declare a separate license for this project code."
+  trained_on:
+    clinvar: not_applicable
+    hgmd: not_applicable
+    note: "Deterministic consequence matching; no predictive model."
+    references: [config/routing.yaml]

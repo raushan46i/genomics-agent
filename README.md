@@ -25,6 +25,12 @@ source ~/miniconda3/etc/profile.d/conda.sh && conda activate genomics
 
 The workflow discovers each tool from `tools/*/tool.yaml`; `workflow/Snakefile` builds the DAG and `rule all` requests the final report outputs. Existing M6 model artifacts under `models/` are reused when present together with their recorded metrics; that directory is intentionally not tracked. If the cache is absent, M6 is fit on TRAIN only. A successful repeated Snakemake command should report that all requested outputs are up to date.
 
+### Add a predictor without changing the workflow
+
+Create `tools/<predictor>/tool.yaml` with its input artifact types, uniquely named output artifact types, and a `scope.predictors` entry for each numeric score (`feature_column`, score range, variant type, and applicable router classes). Add a `catalog` block with its release/version, official source references, license/access note, and the ClinVar/HGMD training status plus the documentation reference. Implement the tool's `run.py` using the existing `run(inputs, out_dir, params)` contract and return the declared output names. The dispatcher and Snakefile discover the new tool and add its rule automatically; no edits to `core/dispatcher.py` or `workflow/Snakefile` are needed. Snakemake also regenerates and schema-validates [`registry/tool_registry.json`](registry/tool_registry.json) from tool metadata, router classes, and M5 direction records.
+
+The current M5/M6 feature list is explicit in the model implementation. A new standalone predictor can enter the automatic tool DAG without changes to the existing pipeline, but including a genuinely new score in M5 calibration or M6 fusion still requires extending and validating those model feature definitions; the registry does not silently add an untested feature to a frozen model.
+
 `scripts/demo.sh` checks configured inputs and external resources, runs the same Snakemake command, then prints the cohort report path.
 
 ### Run a single chromosome as external validation

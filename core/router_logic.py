@@ -4,8 +4,13 @@ import yaml
 
 
 def load_table(path):
-    t = yaml.safe_load(open(path))
+    t = load_config(path)
     return t["classes"], t.get("fallback", "unclassified")
+
+
+def load_config(path):
+    with open(path, encoding="utf-8") as handle:
+        return yaml.safe_load(handle)
 
 
 def classify(terms, info, classes, fallback="unclassified"):
@@ -41,10 +46,18 @@ def ann_terms(info):
 
 
 def route_vcf(vcf_path, table_path, out_path, rejected_path=None):
-    classes, fallback = load_table(table_path)
+    routing = load_config(table_path)
+    classes = routing["classes"]
+    fallback = routing.get("fallback", "unclassified")
+    structural_min_length = routing.get("structural_min_length", 50)
+    structural_min_length_enabled = routing.get(
+        "structural_min_length_enabled", False
+    )
+    if not isinstance(structural_min_length, int) or structural_min_length < 1:
+        raise ValueError("structural_min_length must be a positive integer")
     with open(vcf_path, "rb") as probe:                 # extension nahi, file ke magic bytes dekho
         opener = gzip.open if probe.read(2) == b"\x1f\x8b" else open
-    counts, n_bad, n_unknown = {}, 0, 0
+    counts, n_bad, n_unknown, n_length_structural = {}, 0, 0, 0
     rej = open(rejected_path, "w") if rejected_path else None
     with opener(vcf_path, "rt") as fh, open(out_path, "w") as out:
         out.write("chrom\tVariationID\tpos\tref\talt\tgene\tconsequences\tclass\tmatched_by\n")
@@ -61,7 +74,17 @@ def route_vcf(vcf_path, table_path, out_path, rejected_path=None):
             if f[4].startswith("<"):
                 info.setdefault("SVTYPE", f[4].strip("<>"))
             terms, gene = ann_terms(info)
-            cls, why = classify(terms, info, classes, fallback)
+            if structural_min_length_enabled and (
+                len(f[3]) >= structural_min_length
+                or any(
+                    len(alt) >= structural_min_length
+                    for alt in f[4].split(",")
+                )
+            ):
+                cls, why = "structural", f"ALLELE_LENGTH>={structural_min_length}"
+                n_length_structural += 1
+            else:
+                cls, why = classify(terms, info, classes, fallback)
             if cls == fallback:
                 n_unknown += 1
             counts[cls] = counts.get(cls, 0) + 1
@@ -71,4 +94,5 @@ def route_vcf(vcf_path, table_path, out_path, rejected_path=None):
         rej.close()
     counts["_rejected"] = n_bad
     counts["_unknown"] = n_unknown
+    counts["_length_structural"] = n_length_structural
     return counts

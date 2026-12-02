@@ -3,3 +3,13 @@ description: M1 - chromosome slice, multiallelic split, exact-duplicate removal
 consumes: []
 produces:
   normalised_vcf: normalised.vcf.gz
+catalog:
+  version: "bcftools 1.25"
+  sources:
+    - https://www.htslib.org/doc/bcftools.html
+  license_note: "This wrapper invokes the separately installed upstream bcftools package."
+  trained_on:
+    clinvar: not_applicable
+    hgmd: not_applicable
+    note: "Normalization only; no predictive model."
+    references: [https://www.htslib.org/doc/bcftools.html]

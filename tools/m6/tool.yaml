@@ -4,3 +4,19 @@ consumes: [m5_features]
 produces:
   m6_metrics: m6_metrics.tsv
   m6_predictions: m6_predictions.tsv
+catalog:
+  version: "LightGBM model suite; seed and parameters are recorded in reports/phase3_m9_metrics.md"
+  sources:
+    - reports/phase3_m9_metrics.md
+  license_note: "Repository does not declare a separate license for this project code or generated scores."
+  applicable_router_classes: [structural, loss_of_function, splice_altering, missense, inframe_indel, synonymous, utr_ncrna, intronic, intergenic, unclassified]
+  score_fields:
+    - name: probability
+      score_range: "[0, 1]"
+      direction: "higher = pathogenic"
+      models: [m6_with_router, m6_without_router, m6_without_clinvar]
+  trained_on:
+    clinvar: yes
+    hgmd: no
+    note: "M6 is trained on the project's ClinVar-derived TRAIN labels; M6 (iii) excludes ClinPred and AlphaMissense predictors but not the ClinVar-derived outcome labels."
+    references: [reports/phase3_m9_metrics.md]

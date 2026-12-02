@@ -13,6 +13,7 @@ dependencies:
   - lightgbm
   - scikit-learn
   - pyyaml
+  - jsonschema
   - pytest
   - pysam
   - samtools

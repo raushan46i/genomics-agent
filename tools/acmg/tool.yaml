@@ -4,3 +4,14 @@ consumes: [m5_features, m6_metrics, m6_predictions, snpeff_vcf, gnomad_table]
 produces:
   acmg_table: acmg_table.tsv
   review_queue: review_queue.tsv
+catalog:
+  version: "Project-local rules; values are configured in config.yaml"
+  sources:
+    - config.yaml
+    - reports/phase4_acmg.md
+  license_note: "Repository does not declare a separate license for this project code."
+  trained_on:
+    clinvar: not_applicable
+    hgmd: not_applicable
+    note: "Deterministic rules; M6 probabilities are consumed as evidence but this layer is not trained."
+    references: [reports/phase4_acmg.md]

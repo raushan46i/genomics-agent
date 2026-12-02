@@ -1,0 +1,1284 @@
+{
+  "schema_version": "1.0",
+  "generated_from": [
+    "tools/*/tool.yaml",
+    "config/routing.yaml",
+    "reports/m5_directions.tsv"
+  ],
+  "tools": [
+    {
+      "name": "acmg",
+      "version": "Project-local rules; values are configured in config.yaml",
+      "applicable_router_classes": [
+        "structural",
+        "loss_of_function",
+        "splice_altering",
+        "missense",
+        "inframe_indel",
+        "synonymous",
+        "utr_ncrna",
+        "intronic",
+        "intergenic",
+        "unclassified"
+      ],
+      "score_fields": [],
+      "source": [
+        "config.yaml",
+        "reports/phase4_acmg.md"
+      ],
+      "license_note": "Repository does not declare a separate license for this project code.",
+      "trained_on": {
+        "clinvar": "not_applicable",
+        "hgmd": "not_applicable",
+        "note": "Deterministic rules; M6 probabilities are consumed as evidence but this layer is not trained.",
+        "references": [
+          "reports/phase4_acmg.md"
+        ]
+      }
+    },
+    {
+      "name": "alphamissense",
+      "version": "2023-09-19",
+      "applicable_router_classes": [
+        "missense"
+      ],
+      "score_fields": [
+        {
+          "name": "am_pathogenicity",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "am_pathogenicity"
+          ],
+          "calibrated_field": "cal_alphamissense",
+          "applicable_router_classes": [
+            "missense"
+          ],
+          "training_data": {
+            "clinvar": "no",
+            "hgmd": "not_documented",
+            "note": "The paper describes model predictions calibrated against a ClinVar validation set; this is calibration, not evidence that ClinVar was model-training data.",
+            "references": [
+              "https://doi.org/10.1126/science.adg7492",
+              "reports/phase3_m9_metrics.md"
+            ]
+          }
+        }
+      ],
+      "source": [
+        "https://zenodo.org/records/8208688",
+        "https://doi.org/10.1126/science.adg7492"
+      ],
+      "license_note": "The dataset record is public; its specific reuse license was not confirmed in the accessed documentation.",
+      "trained_on": {
+        "clinvar": "no",
+        "hgmd": "not_documented",
+        "note": "The paper describes model predictions calibrated against a ClinVar validation set; this is calibration, not evidence that ClinVar was model-training data.",
+        "references": [
+          "https://doi.org/10.1126/science.adg7492",
+          "reports/phase3_m9_metrics.md"
+        ]
+      }
+    },
+    {
+      "name": "annovar",
+      "version": "Local ANNOVAR installation; version not recorded",
+      "applicable_router_classes": [
+        "structural",
+        "loss_of_function",
+        "splice_altering",
+        "missense",
+        "inframe_indel",
+        "synonymous",
+        "utr_ncrna",
+        "intronic",
+        "intergenic",
+        "unclassified"
+      ],
+      "score_fields": [],
+      "source": [
+        "https://annovar.openbioinformatics.org/en/latest/",
+        "http://www.openbioinformatics.org/annovar/annovar_download_form.php"
+      ],
+      "license_note": "ANNOVAR access requires registration; the downloaded databases have their own terms and are not redistributed by this wrapper.",
+      "trained_on": {
+        "clinvar": "not_applicable",
+        "hgmd": "not_applicable",
+        "note": "Annotation wrapper; dbNSFP scores are emitted by the separate dbnsfp_adapter tool.",
+        "references": [
+          "https://annovar.openbioinformatics.org/en/latest/"
+        ]
+      }
+    },
+    {
+      "name": "cadd",
+      "version": "1.7",
+      "applicable_router_classes": [
+        "loss_of_function",
+        "splice_altering",
+        "missense",
+        "inframe_indel",
+        "synonymous",
+        "utr_ncrna",
+        "intronic",
+        "intergenic",
+        "unclassified"
+      ],
+      "score_fields": [
+        {
+          "name": "cadd_raw",
+          "score_range": "not stated in source documentation",
+          "direction": "higher = pathogenic",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "cadd_raw"
+          ],
+          "calibrated_field": "cal_cadd_raw",
+          "applicable_router_classes": [
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous",
+            "utr_ncrna",
+            "intronic",
+            "intergenic",
+            "unclassified"
+          ],
+          "training_data": {
+            "clinvar": "no",
+            "hgmd": "no",
+            "note": "The training documentation describes human-derived versus simulated variants, not ClinVar or HGMD training labels.",
+            "references": [
+              "https://cadd.gs.washington.edu/training"
+            ]
+          }
+        },
+        {
+          "name": "cadd_phred",
+          "score_range": "not stated in source documentation",
+          "direction": "higher = pathogenic",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "cadd_phred",
+            "dbnsfp_cadd_phred"
+          ],
+          "calibrated_field": "cal_cadd",
+          "applicable_router_classes": [
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous",
+            "utr_ncrna",
+            "intronic",
+            "intergenic",
+            "unclassified"
+          ],
+          "training_data": {
+            "clinvar": "no",
+            "hgmd": "no",
+            "note": "The training documentation describes human-derived versus simulated variants, not ClinVar or HGMD training labels.",
+            "references": [
+              "https://cadd.gs.washington.edu/training"
+            ]
+          }
+        }
+      ],
+      "source": [
+        "https://cadd.gs.washington.edu/download",
+        "https://cadd.gs.washington.edu/training"
+      ],
+      "license_note": "CADD scores are available for non-commercial use; commercial use requires a license.",
+      "trained_on": {
+        "clinvar": "no",
+        "hgmd": "no",
+        "note": "The training documentation describes human-derived versus simulated variants, not ClinVar or HGMD training labels.",
+        "references": [
+          "https://cadd.gs.washington.edu/training"
+        ]
+      }
+    },
+    {
+      "name": "dbnsfp_adapter",
+      "version": "dbNSFP 4.2a",
+      "applicable_router_classes": [
+        "missense",
+        "loss_of_function",
+        "splice_altering",
+        "inframe_indel",
+        "synonymous"
+      ],
+      "score_fields": [
+        {
+          "name": "dbnsfp_sift_score",
+          "score_range": "[0, 1]",
+          "direction": "lower = pathogenic",
+          "source_direction": "lower_is_more_damaging",
+          "source_fields": [
+            "dbnsfp_sift_score"
+          ],
+          "calibrated_field": "cal_sift",
+          "applicable_router_classes": [
+            "missense"
+          ],
+          "training_data": {
+            "clinvar": "not_documented",
+            "hgmd": "not_documented",
+            "note": "The cited dbNSFP documentation names the score but does not state ClinVar/HGMD training.",
+            "references": [
+              "https://www.dbnsfp.org/releases/"
+            ]
+          }
+        },
+        {
+          "name": "dbnsfp_polyphen2_hdiv_score",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbnsfp_polyphen2_hdiv_score"
+          ],
+          "calibrated_field": "cal_polyphen2_hdiv",
+          "applicable_router_classes": [
+            "missense"
+          ],
+          "training_data": {
+            "clinvar": "not_documented",
+            "hgmd": "not_documented",
+            "note": "The cited dbNSFP documentation names the score but does not state ClinVar/HGMD training.",
+            "references": [
+              "https://www.dbnsfp.org/releases/"
+            ]
+          }
+        },
+        {
+          "name": "dbnsfp_polyphen2_hvar_score",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbnsfp_polyphen2_hvar_score"
+          ],
+          "calibrated_field": "cal_polyphen2_hvar",
+          "applicable_router_classes": [
+            "missense"
+          ],
+          "training_data": {
+            "clinvar": "not_documented",
+            "hgmd": "not_documented",
+            "note": "The cited dbNSFP documentation names the score but does not state ClinVar/HGMD training.",
+            "references": [
+              "https://www.dbnsfp.org/releases/"
+            ]
+          }
+        },
+        {
+          "name": "dbnsfp_revel_score",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbnsfp_revel_score"
+          ],
+          "calibrated_field": "cal_revel",
+          "applicable_router_classes": [
+            "missense"
+          ],
+          "training_data": {
+            "clinvar": "not_documented",
+            "hgmd": "yes",
+            "note": "REVEL documentation identifies HGMD disease mutations among its training/evaluation source sets; ClinVar training is not stated.",
+            "references": [
+              "https://sites.google.com/site/revelgenomics/"
+            ]
+          }
+        },
+        {
+          "name": "dbnsfp_clinpred_score",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbnsfp_clinpred_score"
+          ],
+          "calibrated_field": "cal_clinpred",
+          "applicable_router_classes": [
+            "missense"
+          ],
+          "training_data": {
+            "clinvar": "yes",
+            "hgmd": "not_documented",
+            "note": "ClinPred documentation states it used ClinVar labels for training.",
+            "references": [
+              "https://pubmed.ncbi.nlm.nih.gov/30220433/",
+              "reports/phase3_m9_metrics.md"
+            ]
+          }
+        },
+        {
+          "name": "dbnsfp_cadd_raw",
+          "score_range": "not stated in source documentation",
+          "direction": "higher = pathogenic",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbnsfp_cadd_raw"
+          ],
+          "calibrated_field": "cal_dbnsfp_cadd_raw",
+          "applicable_router_classes": [
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous"
+          ],
+          "training_data": {
+            "clinvar": "no",
+            "hgmd": "no",
+            "note": "CADD training documentation describes human-derived versus simulated variants.",
+            "references": [
+              "https://cadd.gs.washington.edu/training"
+            ]
+          }
+        },
+        {
+          "name": "dbnsfp_cadd_phred",
+          "score_range": "not stated in source documentation",
+          "direction": "higher = pathogenic",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "cadd_phred",
+            "dbnsfp_cadd_phred"
+          ],
+          "calibrated_field": "cal_cadd",
+          "applicable_router_classes": [
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous"
+          ],
+          "training_data": {
+            "clinvar": "no",
+            "hgmd": "no",
+            "note": "CADD training documentation describes human-derived versus simulated variants.",
+            "references": [
+              "https://cadd.gs.washington.edu/training"
+            ]
+          }
+        },
+        {
+          "name": "dbnsfp_dann_score",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbnsfp_dann_score"
+          ],
+          "calibrated_field": "cal_dann",
+          "applicable_router_classes": [
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous"
+          ],
+          "training_data": {
+            "clinvar": "no",
+            "hgmd": "no",
+            "note": "DANN uses CADD's human-derived versus simulated variant training data; ClinVar is used for evaluation.",
+            "references": [
+              "https://academic.oup.com/bioinformatics/article/31/5/761/2748191"
+            ]
+          }
+        },
+        {
+          "name": "dbnsfp_fathmm_mkl_coding_score",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbnsfp_fathmm_mkl_coding_score"
+          ],
+          "calibrated_field": "cal_fathmm_mkl",
+          "applicable_router_classes": [
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous"
+          ],
+          "training_data": {
+            "clinvar": "not_documented",
+            "hgmd": "not_documented",
+            "note": "The opened FATHMM-MKL documentation does not identify ClinVar/HGMD training inputs.",
+            "references": [
+              "https://fathmm.biocompute.org.uk/fathmmMKL.htm"
+            ]
+          }
+        }
+      ],
+      "source": [
+        "http://www.openbioinformatics.org/annovar/download/hg38_dbnsfp42a.txt.gz",
+        "https://www.dbnsfp.org/",
+        "https://www.dbnsfp.org/license/"
+      ],
+      "license_note": "The configured legacy 4.x dataset is provided through ANNOVAR; the current dbNSFP academic branch is CC BY-NC-ND 4.0, and legacy 4.x commercial-license treatment is described on the official license page.",
+      "trained_on": {
+        "clinvar": "mixed",
+        "hgmd": "mixed",
+        "note": "This adapter extracts multiple independently developed predictors; training-data status is recorded per score field.",
+        "references": [
+          "https://www.dbnsfp.org/releases/"
+        ]
+      }
+    },
+    {
+      "name": "dbscsnv",
+      "version": "11",
+      "applicable_router_classes": [
+        "splice_altering"
+      ],
+      "score_fields": [
+        {
+          "name": "dbscsnv_ada_score",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbscsnv_ada_score"
+          ],
+          "calibrated_field": "cal_dbscsnv_ada",
+          "applicable_router_classes": [
+            "splice_altering"
+          ],
+          "training_data": {
+            "clinvar": "no",
+            "hgmd": "yes",
+            "note": "The dbscSNV paper reports HGMD variants in its splice-altering positive set.",
+            "references": [
+              "https://europepmc.org/articles/PMC4267638"
+            ]
+          }
+        },
+        {
+          "name": "dbscsnv_rf_score",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbscsnv_rf_score"
+          ],
+          "calibrated_field": "cal_dbscsnv_rf",
+          "applicable_router_classes": [
+            "splice_altering"
+          ],
+          "training_data": {
+            "clinvar": "no",
+            "hgmd": "yes",
+            "note": "The dbscSNV paper reports HGMD variants in its splice-altering positive set.",
+            "references": [
+              "https://europepmc.org/articles/PMC4267638"
+            ]
+          }
+        }
+      ],
+      "source": [
+        "http://www.openbioinformatics.org/annovar/download/hg38_dbscsnv11.txt.gz",
+        "https://europepmc.org/articles/PMC4267638"
+      ],
+      "license_note": "The ANNOVAR database download requires ANNOVAR access; a separate redistribution license was not confirmed.",
+      "trained_on": {
+        "clinvar": "no",
+        "hgmd": "yes",
+        "note": "The dbscSNV paper reports HGMD variants in its splice-altering positive set.",
+        "references": [
+          "https://europepmc.org/articles/PMC4267638"
+        ]
+      }
+    },
+    {
+      "name": "gnomad",
+      "version": "4.1.1",
+      "applicable_router_classes": [
+        "structural",
+        "loss_of_function",
+        "splice_altering",
+        "missense",
+        "inframe_indel",
+        "synonymous",
+        "utr_ncrna",
+        "intronic",
+        "intergenic",
+        "unclassified"
+      ],
+      "score_fields": [],
+      "source": [
+        "https://gnomad.broadinstitute.org/downloads",
+        "https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1/constraint/README.txt"
+      ],
+      "license_note": "Specific release terms were not verified in the official page fetch for this inventory; check gnomAD terms before redistribution.",
+      "trained_on": {
+        "clinvar": "not_applicable",
+        "hgmd": "not_applicable",
+        "note": "Population-frequency resource; not a trained predictor.",
+        "references": [
+          "https://gnomad.broadinstitute.org/downloads"
+        ]
+      }
+    },
+    {
+      "name": "intervar",
+      "version": "2.2.2 20210727",
+      "applicable_router_classes": [
+        "structural",
+        "loss_of_function",
+        "splice_altering",
+        "missense",
+        "inframe_indel",
+        "synonymous",
+        "utr_ncrna",
+        "intronic",
+        "intergenic",
+        "unclassified"
+      ],
+      "score_fields": [],
+      "source": [
+        "reports/phase6_intervar.md",
+        "https://github.com/WGLab/InterVar"
+      ],
+      "license_note": "InterVar is an optional comparison wrapper; external ANNOVAR databases and their terms are separate.",
+      "trained_on": {
+        "clinvar": "not_applicable",
+        "hgmd": "not_applicable",
+        "note": "Not a trained predictor; its interpretation criteria can use ClinVar-derived evidence (including PP5/BP6), as documented in the comparison report.",
+        "references": [
+          "reports/phase6_intervar.md",
+          "https://github.com/WGLab/InterVar"
+        ]
+      }
+    },
+    {
+      "name": "liftover",
+      "version": "CrossMap 0.7.4; UCSC hg19ToHg38 chain",
+      "applicable_router_classes": [
+        "structural",
+        "loss_of_function",
+        "splice_altering",
+        "missense",
+        "inframe_indel",
+        "synonymous",
+        "utr_ncrna",
+        "intronic",
+        "intergenic",
+        "unclassified"
+      ],
+      "score_fields": [],
+      "source": [
+        "https://crossmap.readthedocs.io/en/latest/",
+        "https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz"
+      ],
+      "license_note": "CrossMap and the UCSC chain are external components; check each upstream license/terms for redistribution.",
+      "trained_on": {
+        "clinvar": "not_applicable",
+        "hgmd": "not_applicable",
+        "note": "Coordinate conversion; no predictive model.",
+        "references": [
+          "https://crossmap.readthedocs.io/en/latest/",
+          "https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz"
+        ]
+      }
+    },
+    {
+      "name": "m5",
+      "version": "project implementation; no separate release",
+      "applicable_router_classes": [
+        "structural",
+        "loss_of_function",
+        "splice_altering",
+        "missense",
+        "inframe_indel",
+        "synonymous",
+        "utr_ncrna",
+        "intronic",
+        "intergenic",
+        "unclassified"
+      ],
+      "score_fields": [
+        {
+          "name": "cal_sift",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic (calibrated)",
+          "source_direction": "lower_is_more_damaging",
+          "source_fields": [
+            "dbnsfp_sift_score"
+          ],
+          "calibrated_field": "cal_sift",
+          "applicable_router_classes": [
+            "structural",
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous",
+            "utr_ncrna",
+            "intronic",
+            "intergenic",
+            "unclassified"
+          ],
+          "training_data": {
+            "clinvar": "yes",
+            "hgmd": "no",
+            "note": "Predictor calibration and baseline fitting use the project's ClinVar-derived TRAIN labels only.",
+            "references": [
+              "reports/phase3_m9_metrics.md"
+            ]
+          }
+        },
+        {
+          "name": "cal_polyphen2_hdiv",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic (calibrated)",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbnsfp_polyphen2_hdiv_score"
+          ],
+          "calibrated_field": "cal_polyphen2_hdiv",
+          "applicable_router_classes": [
+            "structural",
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous",
+            "utr_ncrna",
+            "intronic",
+            "intergenic",
+            "unclassified"
+          ],
+          "training_data": {
+            "clinvar": "yes",
+            "hgmd": "no",
+            "note": "Predictor calibration and baseline fitting use the project's ClinVar-derived TRAIN labels only.",
+            "references": [
+              "reports/phase3_m9_metrics.md"
+            ]
+          }
+        },
+        {
+          "name": "cal_polyphen2_hvar",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic (calibrated)",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbnsfp_polyphen2_hvar_score"
+          ],
+          "calibrated_field": "cal_polyphen2_hvar",
+          "applicable_router_classes": [
+            "structural",
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous",
+            "utr_ncrna",
+            "intronic",
+            "intergenic",
+            "unclassified"
+          ],
+          "training_data": {
+            "clinvar": "yes",
+            "hgmd": "no",
+            "note": "Predictor calibration and baseline fitting use the project's ClinVar-derived TRAIN labels only.",
+            "references": [
+              "reports/phase3_m9_metrics.md"
+            ]
+          }
+        },
+        {
+          "name": "cal_revel",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic (calibrated)",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbnsfp_revel_score"
+          ],
+          "calibrated_field": "cal_revel",
+          "applicable_router_classes": [
+            "structural",
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous",
+            "utr_ncrna",
+            "intronic",
+            "intergenic",
+            "unclassified"
+          ],
+          "training_data": {
+            "clinvar": "yes",
+            "hgmd": "no",
+            "note": "Predictor calibration and baseline fitting use the project's ClinVar-derived TRAIN labels only.",
+            "references": [
+              "reports/phase3_m9_metrics.md"
+            ]
+          }
+        },
+        {
+          "name": "cal_clinpred",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic (calibrated)",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbnsfp_clinpred_score"
+          ],
+          "calibrated_field": "cal_clinpred",
+          "applicable_router_classes": [
+            "structural",
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous",
+            "utr_ncrna",
+            "intronic",
+            "intergenic",
+            "unclassified"
+          ],
+          "training_data": {
+            "clinvar": "yes",
+            "hgmd": "no",
+            "note": "Predictor calibration and baseline fitting use the project's ClinVar-derived TRAIN labels only.",
+            "references": [
+              "reports/phase3_m9_metrics.md"
+            ]
+          }
+        },
+        {
+          "name": "cal_dbnsfp_cadd_raw",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic (calibrated)",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbnsfp_cadd_raw"
+          ],
+          "calibrated_field": "cal_dbnsfp_cadd_raw",
+          "applicable_router_classes": [
+            "structural",
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous",
+            "utr_ncrna",
+            "intronic",
+            "intergenic",
+            "unclassified"
+          ],
+          "training_data": {
+            "clinvar": "yes",
+            "hgmd": "no",
+            "note": "Predictor calibration and baseline fitting use the project's ClinVar-derived TRAIN labels only.",
+            "references": [
+              "reports/phase3_m9_metrics.md"
+            ]
+          }
+        },
+        {
+          "name": "cal_dbnsfp_cadd_phred",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic (calibrated)",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbnsfp_cadd_phred"
+          ],
+          "calibrated_field": "cal_dbnsfp_cadd_phred",
+          "applicable_router_classes": [
+            "structural",
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous",
+            "utr_ncrna",
+            "intronic",
+            "intergenic",
+            "unclassified"
+          ],
+          "training_data": {
+            "clinvar": "yes",
+            "hgmd": "no",
+            "note": "Predictor calibration and baseline fitting use the project's ClinVar-derived TRAIN labels only.",
+            "references": [
+              "reports/phase3_m9_metrics.md"
+            ]
+          }
+        },
+        {
+          "name": "cal_cadd_raw",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic (calibrated)",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "cadd_raw"
+          ],
+          "calibrated_field": "cal_cadd_raw",
+          "applicable_router_classes": [
+            "structural",
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous",
+            "utr_ncrna",
+            "intronic",
+            "intergenic",
+            "unclassified"
+          ],
+          "training_data": {
+            "clinvar": "yes",
+            "hgmd": "no",
+            "note": "Predictor calibration and baseline fitting use the project's ClinVar-derived TRAIN labels only.",
+            "references": [
+              "reports/phase3_m9_metrics.md"
+            ]
+          }
+        },
+        {
+          "name": "cal_cadd",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic (calibrated)",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "cadd_phred",
+            "dbnsfp_cadd_phred"
+          ],
+          "calibrated_field": "cal_cadd",
+          "applicable_router_classes": [
+            "structural",
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous",
+            "utr_ncrna",
+            "intronic",
+            "intergenic",
+            "unclassified"
+          ],
+          "training_data": {
+            "clinvar": "yes",
+            "hgmd": "no",
+            "note": "Predictor calibration and baseline fitting use the project's ClinVar-derived TRAIN labels only.",
+            "references": [
+              "reports/phase3_m9_metrics.md"
+            ]
+          }
+        },
+        {
+          "name": "cal_dann",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic (calibrated)",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbnsfp_dann_score"
+          ],
+          "calibrated_field": "cal_dann",
+          "applicable_router_classes": [
+            "structural",
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous",
+            "utr_ncrna",
+            "intronic",
+            "intergenic",
+            "unclassified"
+          ],
+          "training_data": {
+            "clinvar": "yes",
+            "hgmd": "no",
+            "note": "Predictor calibration and baseline fitting use the project's ClinVar-derived TRAIN labels only.",
+            "references": [
+              "reports/phase3_m9_metrics.md"
+            ]
+          }
+        },
+        {
+          "name": "cal_fathmm_mkl",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic (calibrated)",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbnsfp_fathmm_mkl_coding_score"
+          ],
+          "calibrated_field": "cal_fathmm_mkl",
+          "applicable_router_classes": [
+            "structural",
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous",
+            "utr_ncrna",
+            "intronic",
+            "intergenic",
+            "unclassified"
+          ],
+          "training_data": {
+            "clinvar": "yes",
+            "hgmd": "no",
+            "note": "Predictor calibration and baseline fitting use the project's ClinVar-derived TRAIN labels only.",
+            "references": [
+              "reports/phase3_m9_metrics.md"
+            ]
+          }
+        },
+        {
+          "name": "cal_alphamissense",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic (calibrated)",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "am_pathogenicity"
+          ],
+          "calibrated_field": "cal_alphamissense",
+          "applicable_router_classes": [
+            "structural",
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous",
+            "utr_ncrna",
+            "intronic",
+            "intergenic",
+            "unclassified"
+          ],
+          "training_data": {
+            "clinvar": "yes",
+            "hgmd": "no",
+            "note": "Predictor calibration and baseline fitting use the project's ClinVar-derived TRAIN labels only.",
+            "references": [
+              "reports/phase3_m9_metrics.md"
+            ]
+          }
+        },
+        {
+          "name": "cal_dbscsnv_ada",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic (calibrated)",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbscsnv_ada_score"
+          ],
+          "calibrated_field": "cal_dbscsnv_ada",
+          "applicable_router_classes": [
+            "structural",
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous",
+            "utr_ncrna",
+            "intronic",
+            "intergenic",
+            "unclassified"
+          ],
+          "training_data": {
+            "clinvar": "yes",
+            "hgmd": "no",
+            "note": "Predictor calibration and baseline fitting use the project's ClinVar-derived TRAIN labels only.",
+            "references": [
+              "reports/phase3_m9_metrics.md"
+            ]
+          }
+        },
+        {
+          "name": "cal_dbscsnv_rf",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic (calibrated)",
+          "source_direction": "higher_is_more_damaging",
+          "source_fields": [
+            "dbscsnv_rf_score"
+          ],
+          "calibrated_field": "cal_dbscsnv_rf",
+          "applicable_router_classes": [
+            "structural",
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous",
+            "utr_ncrna",
+            "intronic",
+            "intergenic",
+            "unclassified"
+          ],
+          "training_data": {
+            "clinvar": "yes",
+            "hgmd": "no",
+            "note": "Predictor calibration and baseline fitting use the project's ClinVar-derived TRAIN labels only.",
+            "references": [
+              "reports/phase3_m9_metrics.md"
+            ]
+          }
+        }
+      ],
+      "source": [
+        "reports/m5_directions.tsv",
+        "reports/phase3_m9_metrics.md"
+      ],
+      "license_note": "Repository does not declare a separate license for this project code or generated scores.",
+      "trained_on": {
+        "clinvar": "yes",
+        "hgmd": "no",
+        "note": "Predictor calibration and baseline fitting use the project's ClinVar-derived TRAIN labels only.",
+        "references": [
+          "reports/phase3_m9_metrics.md"
+        ]
+      }
+    },
+    {
+      "name": "m6",
+      "version": "LightGBM model suite; seed and parameters are recorded in reports/phase3_m9_metrics.md",
+      "applicable_router_classes": [
+        "structural",
+        "loss_of_function",
+        "splice_altering",
+        "missense",
+        "inframe_indel",
+        "synonymous",
+        "utr_ncrna",
+        "intronic",
+        "intergenic",
+        "unclassified"
+      ],
+      "score_fields": [
+        {
+          "name": "probability",
+          "score_range": "[0, 1]",
+          "direction": "higher = pathogenic",
+          "source_direction": null,
+          "source_fields": [
+            "m6_predictions.tsv:probability"
+          ],
+          "calibrated_field": null,
+          "applicable_router_classes": [
+            "structural",
+            "loss_of_function",
+            "splice_altering",
+            "missense",
+            "inframe_indel",
+            "synonymous",
+            "utr_ncrna",
+            "intronic",
+            "intergenic",
+            "unclassified"
+          ],
+          "training_data": {
+            "clinvar": "yes",
+            "hgmd": "no",
+            "note": "M6 is trained on the project's ClinVar-derived TRAIN labels; M6 (iii) excludes ClinPred and AlphaMissense predictors but not the ClinVar-derived outcome labels.",
+            "references": [
+              "reports/phase3_m9_metrics.md"
+            ]
+          }
+        }
+      ],
+      "source": [
+        "reports/phase3_m9_metrics.md"
+      ],
+      "license_note": "Repository does not declare a separate license for this project code or generated scores.",
+      "trained_on": {
+        "clinvar": "yes",
+        "hgmd": "no",
+        "note": "M6 is trained on the project's ClinVar-derived TRAIN labels; M6 (iii) excludes ClinPred and AlphaMissense predictors but not the ClinVar-derived outcome labels.",
+        "references": [
+          "reports/phase3_m9_metrics.md"
+        ]
+      }
+    },
+    {
+      "name": "normalise",
+      "version": "bcftools 1.25",
+      "applicable_router_classes": [
+        "structural",
+        "loss_of_function",
+        "splice_altering",
+        "missense",
+        "inframe_indel",
+        "synonymous",
+        "utr_ncrna",
+        "intronic",
+        "intergenic",
+        "unclassified"
+      ],
+      "score_fields": [],
+      "source": [
+        "https://www.htslib.org/doc/bcftools.html"
+      ],
+      "license_note": "This wrapper invokes the separately installed upstream bcftools package.",
+      "trained_on": {
+        "clinvar": "not_applicable",
+        "hgmd": "not_applicable",
+        "note": "Normalization only; no predictive model.",
+        "references": [
+          "https://www.htslib.org/doc/bcftools.html"
+        ]
+      }
+    },
+    {
+      "name": "phase8_report",
+      "version": "Project-local external validation report generator",
+      "applicable_router_classes": [
+        "structural",
+        "loss_of_function",
+        "splice_altering",
+        "missense",
+        "inframe_indel",
+        "synonymous",
+        "utr_ncrna",
+        "intronic",
+        "intergenic",
+        "unclassified"
+      ],
+      "score_fields": [],
+      "source": [
+        "tools/phase8_report/run.py",
+        "reports/phase8_chr21_external.md"
+      ],
+      "license_note": "Repository does not declare a separate license for this project code.",
+      "trained_on": {
+        "clinvar": "not_applicable",
+        "hgmd": "not_applicable",
+        "note": "Evaluation/reporting only; chr21 labels are not used to fit M5 or M6.",
+        "references": [
+          "reports/phase8_chr21_external.md"
+        ]
+      }
+    },
+    {
+      "name": "report",
+      "version": "Project-local report generator",
+      "applicable_router_classes": [
+        "structural",
+        "loss_of_function",
+        "splice_altering",
+        "missense",
+        "inframe_indel",
+        "synonymous",
+        "utr_ncrna",
+        "intronic",
+        "intergenic",
+        "unclassified"
+      ],
+      "score_fields": [],
+      "source": [
+        "tools/report/run.py",
+        "reports/phase4_acmg.md"
+      ],
+      "license_note": "Repository does not declare a separate license for this project code.",
+      "trained_on": {
+        "clinvar": "not_applicable",
+        "hgmd": "not_applicable",
+        "note": "Reporting only; no predictive model.",
+        "references": [
+          "tools/report/run.py"
+        ]
+      }
+    },
+    {
+      "name": "risk_coverage",
+      "version": "Project-local evaluation report generator",
+      "applicable_router_classes": [
+        "structural",
+        "loss_of_function",
+        "splice_altering",
+        "missense",
+        "inframe_indel",
+        "synonymous",
+        "utr_ncrna",
+        "intronic",
+        "intergenic",
+        "unclassified"
+      ],
+      "score_fields": [],
+      "source": [
+        "tools/risk_coverage/run.py",
+        "reports/phase3_m9_metrics.md"
+      ],
+      "license_note": "Repository does not declare a separate license for this project code.",
+      "trained_on": {
+        "clinvar": "not_applicable",
+        "hgmd": "not_applicable",
+        "note": "Evaluation/reporting only; consumes frozen prediction outputs.",
+        "references": [
+          "tools/risk_coverage/run.py"
+        ]
+      }
+    },
+    {
+      "name": "router",
+      "version": "Project-local consequence router",
+      "applicable_router_classes": [
+        "structural",
+        "loss_of_function",
+        "splice_altering",
+        "missense",
+        "inframe_indel",
+        "synonymous",
+        "utr_ncrna",
+        "intronic",
+        "intergenic",
+        "unclassified"
+      ],
+      "score_fields": [],
+      "source": [
+        "config/routing.yaml",
+        "core/router_logic.py"
+      ],
+      "license_note": "Repository does not declare a separate license for this project code.",
+      "trained_on": {
+        "clinvar": "not_applicable",
+        "hgmd": "not_applicable",
+        "note": "Deterministic consequence matching; no predictive model.",
+        "references": [
+          "config/routing.yaml"
+        ]
+      }
+    },
+    {
+      "name": "snpeff",
+      "version": "5.4.0c; configured GRCh38 database 115",
+      "applicable_router_classes": [
+        "structural",
+        "loss_of_function",
+        "splice_altering",
+        "missense",
+        "inframe_indel",
+        "synonymous",
+        "utr_ncrna",
+        "intronic",
+        "intergenic",
+        "unclassified"
+      ],
+      "score_fields": [],
+      "source": [
+        "https://pcingola.github.io/SnpEff/"
+      ],
+      "license_note": "This wrapper invokes the separately installed upstream SnpEff package; review the upstream license before redistribution.",
+      "trained_on": {
+        "clinvar": "not_applicable",
+        "hgmd": "not_applicable",
+        "note": "Consequence annotation; no pathogenicity model.",
+        "references": [
+          "https://pcingola.github.io/SnpEff/"
+        ]
+      }
+    }
+  ]
+}

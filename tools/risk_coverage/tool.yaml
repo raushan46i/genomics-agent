@@ -4,3 +4,15 @@ consumes: [m5_features, m6_metrics, snpeff_vcf, dbscsnv_table]
 produces:
   risk_coverage_tsv: risk_coverage.tsv
   risk_coverage_svg: risk_coverage.svg
+catalog:
+  version: "Project-local evaluation report generator"
+  sources:
+    - tools/risk_coverage/run.py
+    - reports/phase3_m9_metrics.md
+  license_note: "Repository does not declare a separate license for this project code."
+  applicable_router_classes: [structural, loss_of_function, splice_altering, missense, inframe_indel, synonymous, utr_ncrna, intronic, intergenic, unclassified]
+  trained_on:
+    clinvar: not_applicable
+    hgmd: not_applicable
+    note: "Evaluation/reporting only; consumes frozen prediction outputs."
+    references: [tools/risk_coverage/run.py]

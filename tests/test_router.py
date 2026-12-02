@@ -79,6 +79,66 @@ def test_router_output_preserves_variation_id_and_fallback(tmp_path):
     assert row["class"] == "unclassified"
 
 
+def test_long_allele_structural_rule_is_configurable_and_off_by_default(tmp_path):
+    vcf = tmp_path / "input.vcf"
+    vcf.write_text(
+        "##fileformat=VCFv4.2\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        f"chr22\t100\tlong_variant\t{'A' * 50}\t{'C' * 50}\t.\tPASS\tANN=C|missense_variant|LOW|GENE1\n",
+        encoding="utf-8",
+    )
+    table = tmp_path / "routing.yaml"
+    base = (
+        "classes:\n"
+        "  - name: structural\n"
+        "    terms: [structural_variant]\n"
+        "  - name: missense\n"
+        "    terms: [missense_variant]\n"
+        "fallback: unclassified\n"
+        "structural_min_length: 50\n"
+    )
+
+    table.write_text(base + "structural_min_length_enabled: false\n", encoding="utf-8")
+    off_path = tmp_path / "off.tsv"
+    route_vcf(str(vcf), str(table), str(off_path))
+    off_row = next(csv.DictReader(off_path.open(), delimiter="\t"))
+    assert off_row["class"] == "missense"
+
+    table.write_text(base + "structural_min_length_enabled: true\n", encoding="utf-8")
+    on_path = tmp_path / "on.tsv"
+    stats = route_vcf(str(vcf), str(table), str(on_path))
+    on_row = next(csv.DictReader(on_path.open(), delimiter="\t"))
+    assert on_row["class"] == "structural"
+    assert on_row["matched_by"] == "ALLELE_LENGTH>=50"
+    assert stats["_length_structural"] == 1
+
+
+def test_multiallelic_alt_lengths_are_checked_individually(tmp_path):
+    vcf = tmp_path / "input.vcf"
+    vcf.write_text(
+        "##fileformat=VCFv4.2\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        f"chr22\t100\tmulti\tA\t{'C' * 25},{'G' * 25}\t.\tPASS\tANN=C|missense_variant|LOW|GENE1\n",
+        encoding="utf-8",
+    )
+    table = tmp_path / "routing.yaml"
+    table.write_text(
+        "classes:\n"
+        "  - name: structural\n"
+        "    terms: [structural_variant]\n"
+        "  - name: missense\n"
+        "    terms: [missense_variant]\n"
+        "fallback: unclassified\n"
+        "structural_min_length: 50\n"
+        "structural_min_length_enabled: true\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "routed.tsv"
+    route_vcf(str(vcf), str(table), str(out))
+    row = next(csv.DictReader(out.open(), delimiter="\t"))
+    assert row["class"] == "missense"
+
+
 def test_multiallelic_record_is_routed_deterministically(tmp_path):
     out = tmp_path / "routed.tsv"
     stats = route_vcf("test/synthetic.vcf", TABLE, str(out))

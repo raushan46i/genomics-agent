@@ -11,43 +11,113 @@ scope:
       feature_column: dbnsfp_sift_score
       variant_types: [snv]
       router_classes: [missense]
+      score_range: "[0, 1]"
     dbnsfp_polyphen2_hdiv_score:
       label: Missense SNVs
       feature_column: dbnsfp_polyphen2_hdiv_score
       variant_types: [snv]
       router_classes: [missense]
+      score_range: "[0, 1]"
     dbnsfp_polyphen2_hvar_score:
       label: Missense SNVs
       feature_column: dbnsfp_polyphen2_hvar_score
       variant_types: [snv]
       router_classes: [missense]
+      score_range: "[0, 1]"
     dbnsfp_revel_score:
       label: Missense SNVs
       feature_column: dbnsfp_revel_score
       variant_types: [snv]
       router_classes: [missense]
+      score_range: "[0, 1]"
     dbnsfp_clinpred_score:
       label: Missense SNVs
       feature_column: dbnsfp_clinpred_score
       variant_types: [snv]
       router_classes: [missense]
+      score_range: "[0, 1]"
     dbnsfp_cadd_raw:
       label: Coding SNVs
       feature_column: dbnsfp_cadd_raw
       variant_types: [snv]
       router_classes: [loss_of_function, splice_altering, missense, inframe_indel, synonymous]
+      score_range: "not stated in source documentation"
     dbnsfp_cadd_phred:
       label: Coding SNVs
       feature_column: dbnsfp_cadd_phred
       variant_types: [snv]
       router_classes: [loss_of_function, splice_altering, missense, inframe_indel, synonymous]
+      score_range: "not stated in source documentation"
     dbnsfp_dann_score:
       label: Coding SNVs
       feature_column: dbnsfp_dann_score
       variant_types: [snv]
       router_classes: [loss_of_function, splice_altering, missense, inframe_indel, synonymous]
+      score_range: "[0, 1]"
     dbnsfp_fathmm_mkl_coding_score:
       label: Coding SNVs
       feature_column: dbnsfp_fathmm_mkl_coding_score
       variant_types: [snv]
       router_classes: [loss_of_function, splice_altering, missense, inframe_indel, synonymous]
+      score_range: "[0, 1]"
+catalog:
+  version: "dbNSFP 4.2a"
+  sources:
+    - http://www.openbioinformatics.org/annovar/download/hg38_dbnsfp42a.txt.gz
+    - https://www.dbnsfp.org/
+    - https://www.dbnsfp.org/license/
+  license_note: "The configured legacy 4.x dataset is provided through ANNOVAR; the current dbNSFP academic branch is CC BY-NC-ND 4.0, and legacy 4.x commercial-license treatment is described on the official license page."
+  trained_on:
+    clinvar: mixed
+    hgmd: mixed
+    note: "This adapter extracts multiple independently developed predictors; training-data status is recorded per score field."
+    references:
+      - https://www.dbnsfp.org/releases/
+  predictor_training:
+    dbnsfp_sift_score:
+      clinvar: not_documented
+      hgmd: not_documented
+      note: "The cited dbNSFP documentation names the score but does not state ClinVar/HGMD training."
+      references: [https://www.dbnsfp.org/releases/]
+    dbnsfp_polyphen2_hdiv_score:
+      clinvar: not_documented
+      hgmd: not_documented
+      note: "The cited dbNSFP documentation names the score but does not state ClinVar/HGMD training."
+      references: [https://www.dbnsfp.org/releases/]
+    dbnsfp_polyphen2_hvar_score:
+      clinvar: not_documented
+      hgmd: not_documented
+      note: "The cited dbNSFP documentation names the score but does not state ClinVar/HGMD training."
+      references: [https://www.dbnsfp.org/releases/]
+    dbnsfp_revel_score:
+      clinvar: not_documented
+      hgmd: yes
+      note: "REVEL documentation identifies HGMD disease mutations among its training/evaluation source sets; ClinVar training is not stated."
+      references: [https://sites.google.com/site/revelgenomics/]
+    dbnsfp_clinpred_score:
+      clinvar: yes
+      hgmd: not_documented
+      note: "ClinPred documentation states it used ClinVar labels for training."
+      references:
+        - https://pubmed.ncbi.nlm.nih.gov/30220433/
+        - reports/phase3_m9_metrics.md
+    dbnsfp_cadd_raw:
+      clinvar: no
+      hgmd: no
+      note: "CADD training documentation describes human-derived versus simulated variants."
+      references: [https://cadd.gs.washington.edu/training]
+    dbnsfp_cadd_phred:
+      clinvar: no
+      hgmd: no
+      note: "CADD training documentation describes human-derived versus simulated variants."
+      references: [https://cadd.gs.washington.edu/training]
+    dbnsfp_dann_score:
+      clinvar: no
+      hgmd: no
+      note: "DANN uses CADD's human-derived versus simulated variant training data; ClinVar is used for evaluation."
+      references: [https://academic.oup.com/bioinformatics/article/31/5/761/2748191]
+    dbnsfp_fathmm_mkl_coding_score:
+      clinvar: not_documented
+      hgmd: not_documented
+      note: "The opened FATHMM-MKL documentation does not identify ClinVar/HGMD training inputs."
+      references: [https://fathmm.biocompute.org.uk/fathmmMKL.htm]

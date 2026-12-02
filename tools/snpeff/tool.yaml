@@ -3,3 +3,13 @@ description: SnpEff functional annotation (ANN field)
 consumes: [normalised_vcf]
 produces:
   snpeff_vcf: snpeff.vcf.gz
+catalog:
+  version: "5.4.0c; configured GRCh38 database 115"
+  sources:
+    - https://pcingola.github.io/SnpEff/
+  license_note: "This wrapper invokes the separately installed upstream SnpEff package; review the upstream license before redistribution."
+  trained_on:
+    clinvar: not_applicable
+    hgmd: not_applicable
+    note: "Consequence annotation; no pathogenicity model."
+    references: [https://pcingola.github.io/SnpEff/]
