@@ -1,6 +1,6 @@
 # Genomics agent
 
-This repository contains a deterministic, Snakemake-driven variant annotation and evidence evaluation pipeline. The validated scope is **chr22 on hg38**. The language-model agent, VEP, liftover, multi-chromosome execution, and the 1000G demo are not built.
+This repository contains a deterministic, Snakemake-driven variant annotation and evidence evaluation pipeline. The primary evaluation is **chr22 on hg38**; chr21 can be run as an external validation using the frozen chr22 M5/M6 models. The language-model agent, VEP, multi-chromosome runs, and the 1000G demo are not built.
 
 **Research use only; not for clinical decisions.** ACMG evidence is rule-based, PVS1 is automatic and not gene-checked, population frequencies may be absent, and ClinVar-derived predictor signals create circularity.
 
@@ -26,6 +26,21 @@ source ~/miniconda3/etc/profile.d/conda.sh && conda activate genomics
 The workflow discovers each tool from `tools/*/tool.yaml`; `workflow/Snakefile` builds the DAG and `rule all` requests the final report outputs. Existing M6 model artifacts under `models/` are reused when present together with their recorded metrics; that directory is intentionally not tracked. If the cache is absent, M6 is fit on TRAIN only. A successful repeated Snakemake command should report that all requested outputs are up to date.
 
 `scripts/demo.sh` checks configured inputs and external resources, runs the same Snakemake command, then prints the cohort report path.
+
+### Run a single chromosome as external validation
+
+The default remains `chromosomes: ["22"]` with `external_validation: false`. To validate one additional chromosome, prepare that chromosome's ClinVar VCF, GRCh38 reference FASTA, and chromosome-specific predictor slices at the paths in `chromosome_templates`. Set only its raw ClinVar source in `chromosome_overrides` when it does not follow the default template. Confirm each resource path resolves to the matching chromosome and that the frozen chr22 models are present in `models/`.
+
+For chr21, the full headered, bgzipped ClinVar VCF is filtered by `scripts/prep_clinvar.py`. Build the compact gnomAD allele table after the M5 feature prefix has completed, then run the remaining rules:
+
+```bash
+source ~/miniconda3/etc/profile.d/conda.sh && conda activate genomics
+snakemake --cores 4 --snakefile workflow/Snakefile data/outputs/m5/21/calibrated_features.tsv --config 'chromosomes=["21"]' external_validation=true
+python tools/gnomad/build_resource.py --chromosome 21
+snakemake --cores 4 --snakefile workflow/Snakefile --config 'chromosomes=["21"]' external_validation=true
+```
+
+This writes outputs below `data/outputs/<tool>/21/` and does not replace chr22 outputs or refit M5/M6. Run one chromosome per external-validation invocation; simultaneous multi-chromosome execution is not validated.
 
 ## One-time setup
 
@@ -78,7 +93,7 @@ tools/acmg/                     M7 deterministic ACMG evidence and review queue
 tools/report/                   per-variant and cohort HTML reports
 scripts/                        input preparation, report generation, demo
 data/input/                     labelled chr22 VCF and label table (local inputs)
-data/outputs/<tool>/22/         generated intermediate and final outputs
+data/outputs/<tool>/<chrom>/    generated intermediate and final outputs
 models/                         local M6 model artifacts; not tracked
 resources/                       local predictor subsets; only the manifest is tracked
 reports/                         evaluation, evidence, and generated cohort reports
@@ -137,6 +152,6 @@ Values are taken directly from the linked reports. ACMG calls are evidence-based
 
 ## Limitations
 
-Only chr22/hg38 is covered. M4 has limited resource coverage; some records have no predictor score and some router groups are prior-only. The test set and positive-label counts are small in several groups. ClinVar-trained predictors introduce circularity; the VariationID split is a proxy for temporal separation, not a prospective cohort. PVS1 is automatic and not gene-checked, AF sources are old, and predictor annotations use dbNSFP 4.2a. VEP, liftover, multi-chromosome runs, and the LLM agent are not built.
+The primary benchmark is chr22/hg38; chr21 is an external chromosome scored with frozen chr22 models, not a prospective cohort. M4 has limited resource coverage; some records have no predictor score and some router groups are prior-only. The test set and positive-label counts are small in several groups. ClinVar-trained predictors introduce circularity; the VariationID split is a proxy for temporal separation, not a prospective cohort. PVS1 is automatic and not gene-checked, AF sources are old, and predictor annotations use dbNSFP 4.2a. VEP, multi-chromosome runs, and the LLM agent are not built.
 
 **Research use only; not for clinical decisions.**

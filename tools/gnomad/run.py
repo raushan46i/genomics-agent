@@ -160,15 +160,18 @@ def run(inputs, out_dir, params):
             if field.startswith("gnomad_")
         }
 
-    labels_path = Path(config["labels"])
-    if not labels_path.is_absolute():
-        labels_path = REPO_ROOT / labels_path
-    labels = _read_tsv(labels_path)
-    strict_ids = {
-        row["variation_id"]
-        for row in labels
-        if row.get("label_strict") in {"0", "1"}
-    }
+    if config.get("external_validation", False):
+        strict_ids = set()
+    else:
+        labels_path = Path(config["labels"])
+        if not labels_path.is_absolute():
+            labels_path = REPO_ROOT / labels_path
+        labels = _read_tsv(labels_path)
+        strict_ids = {
+            row["variation_id"]
+            for row in labels
+            if row.get("label_strict") in {"0", "1"}
+        }
 
     coverage_rows = _coverage_rows(features, annotations, strict_ids)
     output_dir = Path(out_dir)
@@ -193,10 +196,11 @@ def run(inputs, out_dir, params):
         COVERAGE_COLUMNS,
         coverage_rows,
     )
-    _write_coverage_report(
-        REPO_ROOT / "reports" / "gnomad_coverage.md",
-        coverage_rows,
-    )
+    if not config.get("external_validation", False):
+        _write_coverage_report(
+            REPO_ROOT / "reports" / "gnomad_coverage.md",
+            coverage_rows,
+        )
     all_total = next(
         row for row in coverage_rows
         if row["scope"] == "all" and row["router_class"] == "ALL"

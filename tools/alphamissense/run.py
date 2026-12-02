@@ -50,12 +50,9 @@ def _select_prediction(matches: list[dict[str, str]]) -> dict[str, str]:
 
 def run(inputs, out_dir, params):
     repo_root = Path(__file__).resolve().parents[2]
-    resource = (
-        repo_root
-        / "resources"
-        / "alphamissense"
-        / "AlphaMissense_hg38_chr22.tsv.gz"
-    )
+    resource = Path(params["global_cfg"]["resource_paths"]["alphamissense"])
+    if not resource.is_absolute():
+        resource = repo_root / resource
     records = read_vcf_records(inputs["normalised_vcf"])
     snvs = [
         row for row in records

@@ -142,6 +142,7 @@ def compress_and_index(plain_vcf, out_gz):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--input", required=True)
+    ap.add_argument("--chromosome", choices=list(GRCH38_LEN))
     ap.add_argument("--out-vcf", required=True, help="e.g. data/input/sample.vcf.gz")
     ap.add_argument("--labels", help="optional labels TSV, e.g. data/input/clinvar_labels.tsv")
     ap.add_argument("--build", choices=["GRCh38", "GRCh37", "auto"], default="auto")
@@ -166,6 +167,9 @@ def main():
             p = line.split("\t")
             if len(p) < 8 or not p[1].isdigit():
                 bad += 1
+                continue
+            chrom = p[0][3:] if p[0].startswith("chr") else p[0]
+            if a.chromosome and chrom != a.chromosome:
                 continue
             records.append((p[0], int(p[1]), p[2], p[3], p[4], p[5], p[6], parse_info(p[7]), p[7]))
     # normalise tuple shape: keep raw INFO string for writing

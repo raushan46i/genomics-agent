@@ -32,12 +32,9 @@ def _key(chrom: str, pos: str, ref: str, alt: str) -> tuple[str, str, str, str]:
 
 def run(inputs, out_dir, params):
     repo_root = Path(__file__).resolve().parents[2]
-    resource = (
-        repo_root
-        / "resources"
-        / "dbscsnv"
-        / "dbscSNV11_hg38_chr22.tsv.gz"
-    )
+    resource = Path(params["global_cfg"]["resource_paths"]["dbscsnv"])
+    if not resource.is_absolute():
+        resource = repo_root / resource
     records = read_vcf_records(inputs["normalised_vcf"])
     snvs = [
         row for row in records

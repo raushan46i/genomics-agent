@@ -22,7 +22,12 @@ from core.m5_model import (  # noqa: E402
     model_group,
     raw_score,
 )
-from core.m6_model import MODEL_CONFIGS, PARAM_GRID, fit_m6_models  # noqa: E402
+from core.m6_model import (  # noqa: E402
+    MODEL_CONFIGS,
+    PARAM_GRID,
+    fit_m6_models,
+    predict_frozen_models,
+)
 from tools.m5.run import _write_report as _write_m5_report  # noqa: E402
 from tools.m5.run import _write_tsv  # noqa: E402
 
@@ -53,6 +58,14 @@ METHOD_NAMES = {
     "m6_without_router": "M6 (ii) without router",
     "m6_without_clinvar": "M6 (iii) without ClinVar predictors",
 }
+M6_PREDICTION_COLUMNS = (
+    "model",
+    "VariationID",
+    "model_group",
+    "probability",
+    "prediction",
+    "scored",
+)
 UPLIFT_MODELS = (
     "weighted_all",
     "weighted_no_clinvar",
@@ -662,6 +675,31 @@ def run(inputs, out_dir, params):
     feature_rows = _read_rows(inputs["m5_features"])
     model_dir = REPO_ROOT / "models"
     cached_metrics_path = REPO_ROOT / "reports" / "phase3_m9_metrics.md"
+    if params["global_cfg"].get("external_validation", False):
+        reference_path = (
+            REPO_ROOT
+            / params["global_cfg"].get("output_dir", "data/outputs")
+            / "features"
+            / "22"
+            / "features.tsv"
+        )
+        if not reference_path.is_file():
+            raise FileNotFoundError(f"Frozen chr22 features not found: {reference_path}")
+        predictions = predict_frozen_models(
+            feature_rows,
+            _read_rows(reference_path),
+            model_dir=model_dir,
+            seed=SEED,
+        )
+        prediction_path = Path(out_dir) / "m6_predictions.tsv"
+        _write_tsv(prediction_path, M6_PREDICTION_COLUMNS, predictions)
+        metrics_path = Path(out_dir) / "m6_metrics.tsv"
+        _write_tsv(metrics_path, METRIC_COLUMNS, [])
+        print("reused frozen chr22 M6 artifacts; no chr21 labels were read")
+        return {
+            "m6_metrics": str(metrics_path),
+            "m6_predictions": str(prediction_path),
+        }
     model_paths = [model_dir / f"{name}.joblib" for name, _, _ in MODEL_CONFIGS]
     reuse_existing = all(path.is_file() for path in model_paths) and cached_metrics_path.is_file()
     if reuse_existing:
@@ -746,6 +784,20 @@ def run(inputs, out_dir, params):
     )
     metrics_path = Path(out_dir) / "m6_metrics.tsv"
     _write_tsv(metrics_path, METRIC_COLUMNS, overall_rows)
+    prediction_rows = [
+        {
+            "model": name,
+            "VariationID": row["VariationID"],
+            "model_group": row["model_group"],
+            "probability": f"{row['probability']:.12g}",
+            "prediction": str(row["prediction"]),
+            "scored": str(row["scored"]).lower(),
+        }
+        for name, rows in m6_result["predictions"].items()
+        for row in rows
+    ]
+    prediction_path = Path(out_dir) / "m6_predictions.tsv"
+    _write_tsv(prediction_path, M6_PREDICTION_COLUMNS, prediction_rows)
     action = "reused and evaluated" if reuse_existing else "trained"
     print(
         f"{action} 3 M6 variants with seed {SEED}; "
@@ -754,4 +806,7 @@ def run(inputs, out_dir, params):
     artifact_action = "reused existing" if reuse_existing else "saved"
     print(f"{artifact_action} M6 models under {model_dir}")
     print(f"wrote {report_path} and {metrics_path}")
-    return {"m6_metrics": str(metrics_path)}
+    return {
+        "m6_metrics": str(metrics_path),
+        "m6_predictions": str(prediction_path),
+    }

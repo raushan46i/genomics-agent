@@ -282,6 +282,62 @@ def _calibrated_value(
     return float(model.predict([ranked])[0])
 
 
+def apply_frozen_calibration(
+    rows: list[dict[str, str]],
+    training_feature_rows: list[dict[str, str]],
+) -> None:
+    training = [row for row in training_feature_rows if row["split"] == "train"]
+    rank_values = {
+        predictor.name: sorted(
+            _directed(score, predictor.direction)
+            for row in training
+            if (score := raw_score(row, predictor)) is not None
+        )
+        for predictor in PREDICTORS
+    }
+    maps: dict[tuple[str, str], tuple[list[float], list[float]]] = {}
+    for row in training:
+        group = model_group(row["router_class"])
+        for predictor in PREDICTORS:
+            score = raw_score(row, predictor)
+            calibrated = _number(row.get(f"cal_{predictor.name}"))
+            if score is None or calibrated is None:
+                continue
+            values = rank_values[predictor.name]
+            if not values:
+                continue
+            rank = _rank_transform(score, predictor.direction, values)
+            xs, ys = maps.setdefault((group, predictor.name), ([], []))
+            xs.append(rank)
+            ys.append(calibrated)
+
+    for key, (xs, ys) in maps.items():
+        pairs = sorted(zip(xs, ys))
+        unique_xs: list[float] = []
+        unique_ys: list[float] = []
+        for x_value, y_value in pairs:
+            if unique_xs and x_value == unique_xs[-1]:
+                if not math.isclose(y_value, unique_ys[-1], abs_tol=1e-12):
+                    raise ValueError(f"Conflicting frozen calibration values for {key}")
+                continue
+            unique_xs.append(x_value)
+            unique_ys.append(y_value)
+        maps[key] = (unique_xs, unique_ys)
+
+    for row in rows:
+        group = model_group(row["router_class"])
+        for predictor in PREDICTORS:
+            row[f"cal_{predictor.name}"] = ""
+            score = raw_score(row, predictor)
+            mapping = maps.get((group, predictor.name))
+            values = rank_values[predictor.name]
+            if score is None or mapping is None or not values:
+                continue
+            rank = _rank_transform(score, predictor.direction, values)
+            xs, ys = mapping
+            row[f"cal_{predictor.name}"] = f"{float(np.interp(rank, xs, ys)):.12g}"
+
+
 def _train_priors(
     rows: list[dict[str, str]], group_names: list[str]
 ) -> dict[str, float]:

@@ -50,9 +50,13 @@ def _read_cadd_scores(resource: Path, variants: list[dict[str, str]]) -> dict[tu
 
 def run(inputs, out_dir, params):
     repo_root = Path(__file__).resolve().parents[2]
-    cadd_dir = repo_root / "resources" / "cadd"
-    snv_resource = cadd_dir / "CADD_v1.7_GRCh38_SNV_chr22.tsv.gz"
-    indel_resource = cadd_dir / "CADD_v1.7_GRCh38_indel_chr22.tsv.gz"
+    config = params["global_cfg"]
+    snv_resource = Path(config["resource_paths"]["cadd_snv"])
+    indel_resource = Path(config["resource_paths"]["cadd_indel"])
+    if not snv_resource.is_absolute():
+        snv_resource = repo_root / snv_resource
+    if not indel_resource.is_absolute():
+        indel_resource = repo_root / indel_resource
     records = read_vcf_records(inputs["normalised_vcf"])
     snvs = [
         row for row in records

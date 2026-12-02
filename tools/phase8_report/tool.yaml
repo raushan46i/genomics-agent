@@ -1,0 +1,5 @@
+name: phase8_report
+description: Chr21 external validation against frozen chr22 models
+consumes: [normalised_vcf, routed_tsv, annovar_table, m5_features, m6_predictions, acmg_table, review_queue, snpeff_vcf]
+produces:
+  phase8_report: phase8_chr21_external.md

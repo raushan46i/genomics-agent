@@ -1521,6 +1521,7 @@ def _write_evaluation_report(
 
 def run(inputs, out_dir, params):
     global_config = params["global_cfg"]
+    external = global_config.get("external_validation", False)
     acmg_config = global_config["acmg"]
     feature_rows = _read_tsv(inputs["m5_features"])
     feature_ids = [row["VariationID"] for row in feature_rows]
@@ -1545,13 +1546,40 @@ def run(inputs, out_dir, params):
         raise ValueError("gnomAD and M5 feature tables must contain the same VariationIDs")
     effects_by_id = read_snpeff_effects(snpeff_path)
     artifact = joblib.load(configured_path(acmg_config["model_path"]))
-    probabilities, train_prevalence, _fitted_groups, prior_only_groups, model_predictors = (
-        _m6_probabilities(feature_rows, artifact)
-    )
+    training_rows = feature_rows
+    if external:
+        reference_path = (
+            configured_path(global_config["output_dir"])
+            / "features"
+            / "22"
+            / "features.tsv"
+        )
+        training_rows = _read_tsv(reference_path)
+        prediction_rows = [
+            row
+            for row in _read_tsv(inputs["m6_predictions"])
+            if row["model"] == "m6_without_clinvar"
+        ]
+        probability_by_id = {
+            row["VariationID"]: float(row["probability"])
+            for row in prediction_rows
+        }
+        model_score_by_id = {
+            row["VariationID"]: row["scored"] == "true"
+            for row in prediction_rows
+        }
+        _, train_prevalence, _fitted_groups, prior_only_groups, model_predictors = (
+            _m6_probabilities(training_rows + feature_rows, artifact)
+        )
+        probabilities = probability_by_id
+    else:
+        probabilities, train_prevalence, _fitted_groups, prior_only_groups, model_predictors = (
+            _m6_probabilities(feature_rows, artifact)
+        )
     train_groups = list(
         dict.fromkeys(
             model_group(row["router_class"])
-            for row in feature_rows
+            for row in training_rows
             if row["split"] == "train"
             and row["label_broad"] in {"0", "1"}
             and row["router_class"]
@@ -1561,7 +1589,7 @@ def run(inputs, out_dir, params):
     for group in train_groups:
         group_train = [
             row
-            for row in feature_rows
+            for row in training_rows
             if row["split"] == "train"
             and row["label_broad"] in {"0", "1"}
             and model_group(row["router_class"]) == group
@@ -1578,10 +1606,14 @@ def run(inputs, out_dir, params):
         has_predictor_score = any(
             raw_score(row, predictor) is not None for predictor in PREDICTORS
         )
-        has_model_score = any(
-            _number(row.get(f"cal_{predictor.name}")) is not None
-            for predictor in PREDICTORS
-            if predictor.name in model_predictors
+        has_model_score = (
+            model_score_by_id.get(variation_id, False)
+            if external
+            else any(
+                _number(row.get(f"cal_{predictor.name}")) is not None
+                for predictor in PREDICTORS
+                if predictor.name in model_predictors
+            )
         )
         info = {
             field: (
@@ -1740,22 +1772,23 @@ def run(inputs, out_dir, params):
     output_dir = Path(out_dir)
     write_tsv(output_dir / "acmg_table.tsv", ACMG_COLUMNS, acmg_rows)
     write_tsv(output_dir / "review_queue.tsv", REVIEW_COLUMNS, review_rows)
-    _write_rules_report(REPO_ROOT / "reports" / "acmg_rules.md", acmg_config)
-    _write_evaluation_report(
-        REPO_ROOT / "reports" / "phase4_acmg.md",
-        evaluation_records,
-        groups,
-        prior_only_groups,
-        class_predictions,
-        af_counts,
-        len(af_by_id),
-        acmg_rows,
-        review_rows,
-        review_counts,
-        sensitivity_counts,
-        sensitivity_accuracy,
-        acmg_config,
-    )
+    if not external:
+        _write_rules_report(REPO_ROOT / "reports" / "acmg_rules.md", acmg_config)
+        _write_evaluation_report(
+            REPO_ROOT / "reports" / "phase4_acmg.md",
+            evaluation_records,
+            groups,
+            prior_only_groups,
+            class_predictions,
+            af_counts,
+            len(af_by_id),
+            acmg_rows,
+            review_rows,
+            review_counts,
+            sensitivity_counts,
+            sensitivity_accuracy,
+            acmg_config,
+        )
     print(
         f"ACMG records={len(acmg_rows)}; test labelled={len(evaluation_records)}; "
         f"priority queue={len(review_rows)}; "
@@ -1763,7 +1796,7 @@ def run(inputs, out_dir, params):
     )
     print(
         f"wrote {output_dir / 'acmg_table.tsv'}, {output_dir / 'review_queue.tsv'} "
-        "and reports/acmg_rules.md, reports/phase4_acmg.md"
+        + ("and reports/acmg_rules.md, reports/phase4_acmg.md" if not external else "")
     )
     return {
         "acmg_table": str(output_dir / "acmg_table.tsv"),

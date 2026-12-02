@@ -3,3 +3,4 @@ description: Train-only LightGBM fusion with OOF calibration and held-out evalua
 consumes: [m5_features]
 produces:
   m6_metrics: m6_metrics.tsv
+  m6_predictions: m6_predictions.tsv

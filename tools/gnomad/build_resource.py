@@ -4,6 +4,7 @@ import argparse
 import csv
 import os
 import subprocess
+import sys
 import tempfile
 from collections import Counter
 from pathlib import Path
@@ -11,8 +12,11 @@ from pathlib import Path
 import pysam
 import yaml
 
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from core.chromosome import resolve_chromosome_config  # noqa: E402
 RESOURCE_COLUMNS = (
     "chrom",
     "pos",
@@ -153,14 +157,19 @@ def _collect_source(
     return matches
 
 
-def build_resource(source_files: dict[str, Path] | None = None) -> Path:
+def build_resource(
+    source_files: dict[str, Path] | None = None,
+    chromosome: str | None = None,
+) -> Path:
     config = yaml.safe_load((REPO_ROOT / "config.yaml").read_text(encoding="utf-8"))
+    chromosome = str(chromosome or config["chromosomes"][0])
+    config = resolve_chromosome_config(config, chromosome)
     gnomad_config = config["gnomad"]
     feature_path = (
         REPO_ROOT
         / config["output_dir"]
         / "m5"
-        / str(config["chromosomes"][0])
+        / chromosome
         / "calibrated_features.tsv"
     )
     feature_rows = _read_tsv(feature_path)
@@ -250,7 +259,7 @@ def build_resource(source_files: dict[str, Path] | None = None) -> Path:
             )
         )
 
-        plain_path = temp_dir / "gnomad_chr22.tsv"
+        plain_path = temp_dir / f"gnomad_chr{chromosome}.tsv"
         with plain_path.open("w", encoding="utf-8", newline="") as handle:
             writer = csv.DictWriter(
                 handle,
@@ -262,7 +271,7 @@ def build_resource(source_files: dict[str, Path] | None = None) -> Path:
             writer.writeheader()
             writer.writerows(rows)
 
-        temp_gzip = temp_dir / "gnomad_chr22.tsv.gz"
+        temp_gzip = temp_dir / f"gnomad_chr{chromosome}.tsv.gz"
         pysam.tabix_compress(str(plain_path), str(temp_gzip), force=True)
         pysam.tabix_index(
             str(temp_gzip),
@@ -291,6 +300,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--exomes-vcf", type=Path)
     parser.add_argument("--genomes-vcf", type=Path)
+    parser.add_argument("--chromosome")
     args = parser.parse_args()
     source_files = None
     if args.exomes_vcf or args.genomes_vcf:
@@ -300,4 +310,4 @@ if __name__ == "__main__":
             "exomes": args.exomes_vcf,
             "genomes": args.genomes_vcf,
         }
-    build_resource(source_files)
+    build_resource(source_files, args.chromosome)

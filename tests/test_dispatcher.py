@@ -1,8 +1,11 @@
 """Do mock tools: b, a ke output ko automatically use karta hai."""
 import textwrap
+import sys
 from pathlib import Path
 import pytest
 from core import dispatcher, store, registry
+from core.chromosome import resolve_chromosome_config
+from core import cli
 
 
 def make_tool(base, name, consumes, produces, body):
@@ -60,3 +63,56 @@ def test_real_registry_is_consistent():
     reg = registry.load_all("tools")
     assert registry.check(reg) == []
     assert {"normalise", "annovar", "snpeff", "router"} <= set(reg)
+
+
+def test_chromosome_templates_resolve_with_overrides():
+    config = {
+        "chromosome_templates": {
+            "input_vcf": "data/{chrom}.vcf.gz",
+            "resource_paths": {"cadd": "resources/cadd_{chrom}.tsv.gz"},
+        },
+        "chromosome_overrides": {
+            "22": {"input_vcf": "data/legacy_chr22.vcf.gz"},
+        },
+    }
+
+    chr21 = resolve_chromosome_config(config, "21")
+    chr22 = resolve_chromosome_config(config, "22")
+
+    assert chr21["input_vcf"] == "data/21.vcf.gz"
+    assert chr21["resource_paths"]["cadd"] == "resources/cadd_21.tsv.gz"
+    assert chr22["input_vcf"] == "data/legacy_chr22.vcf.gz"
+    assert chr22["resource_paths"]["cadd"] == "resources/cadd_22.tsv.gz"
+    assert config["chromosome_templates"]["input_vcf"] == "data/{chrom}.vcf.gz"
+
+
+def test_cli_passes_external_validation_override(monkeypatch, tmp_path):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text("external_validation: false\n", encoding="utf-8")
+    captured = {}
+
+    def fake_call(name, chrom, config):
+        captured.update(name=name, chrom=chrom, external=config["external_validation"])
+        return {}
+
+    monkeypatch.setattr(cli.dispatcher, "call", fake_call)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "core.cli",
+            "run",
+            "--tool",
+            "m5",
+            "--chrom",
+            "21",
+            "--config",
+            str(config_path),
+            "--external-validation",
+            "true",
+        ],
+    )
+
+    cli.main()
+
+    assert captured == {"name": "m5", "chrom": "21", "external": True}

@@ -1,12 +1,26 @@
 # ---- Main settings: sirf yahi file edit karni hai ----
 chromosomes: ["22"]          # ["1","2",...,"22","X","Y"] karne se poora genome
-raw_input: data/raw/clinvar_chr22.vcf
 genome_build: GRCh38
 input_build: GRCh38
 chrom_prefix: "chr"          # agar VCF mein "chr22" likha hai to "chr" likho
-input_vcf: /home/raushan/Variant_ai/genomics-agent/data/input/sample.vcf.gz
-labels: data/input/clinvar_labels.tsv
-reference_fasta: /home/raushan/variant-ai/data/reference/GRCh38_chr22.fa
+reference_fasta: /home/raushan/variant-ai/data/reference/GRCh38_chr{chrom}.fa
+external_validation: false
+chromosome_templates:
+  raw_input: data/raw/clinvar_chr{chrom}.vcf
+  input_vcf: data/input/clinvar_chr{chrom}.vcf.gz
+  labels: data/input/clinvar_chr{chrom}_labels.tsv
+  resource_paths:
+    cadd_snv: resources/cadd/CADD_v1.7_GRCh38_SNV_chr{chrom}.tsv.gz
+    cadd_indel: resources/cadd/CADD_v1.7_GRCh38_indel_chr{chrom}.tsv.gz
+    alphamissense: resources/alphamissense/AlphaMissense_hg38_chr{chrom}.tsv.gz
+    dbscsnv: resources/dbscsnv/dbscSNV11_hg38_chr{chrom}.tsv.gz
+chromosome_overrides:
+  "22":
+    raw_input: data/raw/clinvar_chr22.vcf
+    input_vcf: /home/raushan/Variant_ai/genomics-agent/data/input/sample.vcf.gz
+    labels: data/input/clinvar_labels.tsv
+  "21":
+    raw_input: data/raw/clinvar.vcf.gz
 
 output_dir: data/outputs
 db_path: data/genomics.db
@@ -14,12 +28,12 @@ routing_table: config/routing.yaml
 intervar_enabled: false
 gnomad:
   release: "4.1.1"
-  chromosome: "chr22"
-  resource_table: resources/gnomad/gnomad_v4.1.1_chr22.tsv.gz
+  chromosome: "chr{chrom}"
+  resource_table: resources/gnomad/gnomad_v4.1.1_chr{chrom}.tsv.gz
   interval_merge_gap_bp: 1000
   source_urls:
-    exomes: https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1.1/vcf/exomes/gnomad.exomes.v4.1.1.sites.chr22.vcf.bgz
-    genomes: https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1.1/vcf/genomes/gnomad.genomes.v4.1.1.sites.chr22.vcf.bgz
+    exomes: https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1.1/vcf/exomes/gnomad.exomes.v4.1.1.sites.chr{chrom}.vcf.bgz
+    genomes: https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1.1/vcf/genomes/gnomad.genomes.v4.1.1.sites.chr{chrom}.vcf.bgz
   fields:
     global_af: AF
     popmax_group: grpmax

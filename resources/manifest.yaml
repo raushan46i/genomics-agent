@@ -17,6 +17,16 @@ resources:
         size_bytes: 37754
         sha256: "e3b02bbee7cd9d0f3cd0a9856706f9f9125c1097d0c26ea1cdcc934cec0d2ee0"
         derivation: "tabix index generated locally for chr22 extraction"
+      - path: resources/cadd/CADD_v1.7_GRCh38_SNV_chr21.tsv.gz
+        url: "https://krishna.gs.washington.edu/download/CADD/v1.7/GRCh38/whole_genome_SNVs.tsv.gz"
+        size_bytes: 1089785629
+        sha256: "0013f006b9b8fca91748e89ee9fd562aa64ad2b0279cb69beb16b2ba46a7c5dd"
+        derivation: "chr21 tabix region extraction; local bgzip output"
+      - path: resources/cadd/CADD_v1.7_GRCh38_SNV_chr21.tsv.gz.tbi
+        url: "https://krishna.gs.washington.edu/download/CADD/v1.7/GRCh38/whole_genome_SNVs.tsv.gz"
+        size_bytes: 38668
+        sha256: "4196dc1761e5eec64cc9202941797c4f145046fa597978c562119fb191cf214e"
+        derivation: "tabix index generated locally for chr21 extraction"
 
   - name: cadd_grch38_indels
     version: "1.7; gnomAD genomes r4.0 indels"
@@ -33,6 +43,16 @@ resources:
         size_bytes: 26226
         sha256: "d8c64083208659c4f509ca29b9fab8c0b766b933689b39bffa53d0bb57b78db8"
         derivation: "tabix index generated locally for chr22 extraction"
+      - path: resources/cadd/CADD_v1.7_GRCh38_indel_chr21.tsv.gz
+        url: "https://krishna.gs.washington.edu/download/CADD/v1.7/GRCh38/gnomad.genomes.r4.0.indel.tsv.gz"
+        size_bytes: 17327010
+        sha256: "2577398b30a4855f03c007b6b721e3e39ed684874a087ce09753ab9d854ff0ed"
+        derivation: "chr21 tabix region extraction; local bgzip output"
+      - path: resources/cadd/CADD_v1.7_GRCh38_indel_chr21.tsv.gz.tbi
+        url: "https://krishna.gs.washington.edu/download/CADD/v1.7/GRCh38/gnomad.genomes.r4.0.indel.tsv.gz"
+        size_bytes: 25591
+        sha256: "40429dc97d83a0cb269a0d0f75fd2e918aecbc97e29d48787785da589139402c15"
+        derivation: "tabix index generated locally for chr21 extraction"
 
   - name: alphamissense_hg38
     version: "2023-09-19"
@@ -49,6 +69,16 @@ resources:
         size_bytes: 11311
         sha256: "48c2829c06e5fd744e79301f7c84e7e3857a2250c181c58de175b79940424525"
         derivation: "tabix index generated locally for chr22 extraction"
+      - path: resources/alphamissense/AlphaMissense_hg38_chr21.tsv.gz
+        url: "https://zenodo.org/api/records/8208688/files/AlphaMissense_hg38.tsv.gz/content"
+        size_bytes: 6134118
+        sha256: "c9222bc457522b3246f6b64cb1684a84d4e737f6c41bc4ff7437143fad99392b"
+        derivation: "hg38 chr21 records filtered from the upstream file"
+      - path: resources/alphamissense/AlphaMissense_hg38_chr21.tsv.gz.tbi
+        url: "https://zenodo.org/api/records/8208688/files/AlphaMissense_hg38.tsv.gz/content"
+        size_bytes: 6129
+        sha256: "0d02283ea1cd1686ecec42da96756fdc9b8384383698ecd080f8477bff318ab3"
+        derivation: "tabix index generated locally for chr21 extraction"
 
   - name: dbscsnv11_hg38
     version: "11; ANNOVAR catalog release 2019-12-05"
@@ -65,6 +95,16 @@ resources:
         size_bytes: 9916
         sha256: "8f75d19f9668de6ea46c75ed4d10621d8cc24864c760f6c2028988f81a6ffeab"
         derivation: "tabix index generated locally for chr22 extraction"
+      - path: resources/dbscsnv/dbscSNV11_hg38_chr21.tsv.gz
+        url: "http://www.openbioinformatics.org/annovar/download/hg38_dbscsnv11.txt.gz"
+        size_bytes: 943480
+        sha256: "beff1d5b5b3b4f87230b893fa0660ac55557c268692f3ae994a7a13dcd958d61"
+        derivation: "chr21 rows extracted from the ANNOVAR hg38 dbscSNV11 database"
+      - path: resources/dbscsnv/dbscSNV11_hg38_chr21.tsv.gz.tbi
+        url: "http://www.openbioinformatics.org/annovar/download/hg38_dbscsnv11.txt.gz"
+        size_bytes: 5514
+        sha256: "a239407bede708841966c4567e33a32b3634d3230a0e6ed115bc32b543f8822b"
+        derivation: "tabix index generated locally for chr21 extraction"
 
   - name: gnomad_chr22_v4_1_1
     version: "4.1.1"
@@ -97,6 +137,36 @@ resources:
         sha256: "c3d87b18b121258a61730ab79397308020c8bc92d79ce4ad0b81676c38873278"
         derivation: "Tabix index for the compact chr22 allele table"
 
+  - name: gnomad_chr21_v4_1_1
+    version: "4.1.1"
+    source_url: "https://gnomad.broadinstitute.org/downloads"
+    source_files:
+      - name: exomes
+        url: "https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1.1/vcf/exomes/gnomad.exomes.v4.1.1.sites.chr21.vcf.bgz"
+        size_bytes: 2258869203
+        official_md5: "f8b112938d68ea61c9dcc4ba26e09ef1"
+        index_url: "https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1.1/vcf/exomes/gnomad.exomes.v4.1.1.sites.chr21.vcf.bgz.tbi"
+        index_size_bytes: 14109
+        remote_tabix_verified: true
+      - name: genomes
+        url: "https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1.1/vcf/genomes/gnomad.genomes.v4.1.1.sites.chr21.vcf.bgz"
+        size_bytes: 7796525262
+        official_md5: "bd088f86e1924a9702c5ba5dc5e16053"
+        index_url: "https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1.1/vcf/genomes/gnomad.genomes.v4.1.1.sites.chr21.vcf.bgz.tbi"
+        index_size_bytes: 36762
+        remote_tabix_verified: true
+    files:
+      - path: resources/gnomad/gnomad_v4.1.1_chr21.tsv.gz
+        url: "derived from the official exomes and genomes VCF URLs above"
+        size_bytes: 1104612
+        sha256: "44dd17fad2972336dc6f4ca2e269f3cce0adf75342762f503aeb3de0fe402023"
+        derivation: "Exact (chrom, pos, ref, alt) join to normalized variants; multiallelic INFO values split by allele"
+      - path: resources/gnomad/gnomad_v4.1.1_chr21.tsv.gz.tbi
+        url: "generated locally from resources/gnomad/gnomad_v4.1.1_chr21.tsv.gz"
+        size_bytes: 5855
+        sha256: "1dad34acb58d01c0115024318d69a20f3bf9500fc81c27bac2d227bd4b8e09a1"
+        derivation: "Tabix index for the compact chr21 allele table"
+
   - name: hg19_to_hg38_chain
     version: "UCSC hg19ToHg38.over.chain.gz"
     source_url: "https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz"
@@ -107,6 +177,15 @@ resources:
         size_bytes: 227698
         sha256: "5c0598e500ceb5a78c73086929e8ef993aec309bcafb595139b53d440b125a1d"
         derivation: "Official UCSC hg19-to-hg38 chain file"
+
+references:
+  - name: GRCh38_chr21
+    assembly: GRCh38
+    url: "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/chr21.fa.gz"
+    source_size_bytes: 12709705
+    path: "/home/raushan/variant-ai/data/reference/GRCh38_chr21.fa"
+    size_bytes: 47644190
+    sha256: "35c71b68436d1a278ecb6a1e875af3ba4020738a028a7feac769a6d62790ae1f"
 
 annovar_databases:
   - name: hg38_refGene

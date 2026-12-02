@@ -17,6 +17,7 @@ def main():
     r.add_argument("--tool", required=True)
     r.add_argument("--chrom", required=True)
     r.add_argument("--config", default="config.yaml")
+    r.add_argument("--external-validation", choices=("true", "false"))
     a = sub.add_parser("artifacts")
     a.add_argument("--config", default="config.yaml")
     args = ap.parse_args()
@@ -29,6 +30,8 @@ def main():
             print("WARNING:", p)
     elif args.cmd == "run":
         cfg = yaml.safe_load(open(args.config))
+        if args.external_validation is not None:
+            cfg["external_validation"] = args.external_validation == "true"
         print(dispatcher.call(args.tool, args.chrom, cfg))
     elif args.cmd == "artifacts":
         cfg = yaml.safe_load(open(args.config))

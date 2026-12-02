@@ -200,7 +200,7 @@ def build_feature_rows(
     cadd_path: str | Path,
     alphamissense_path: str | Path,
     dbscsnv_path: str | Path,
-    labels_path: str | Path,
+    labels_path: str | Path | None,
 ) -> tuple[list[dict[str, str]], dict[str, int]]:
     variants = read_vcf_records(vcf_path)
     input_ids = {row["VariationID"] for row in variants}
@@ -208,7 +208,7 @@ def build_feature_rows(
     routed = _read_router(router_path)
     _check_source_ids("router", set(routed), scorable_ids)
 
-    labels = _read_labels(labels_path)
+    labels = _read_labels(labels_path) if labels_path is not None else {}
     dbnsfp = {variation_id: {} for variation_id in scorable_ids}
     dbnsfp_ids: set[str] = set()
     for row in _read_tsv(dbnsfp_path):

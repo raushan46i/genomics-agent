@@ -21,6 +21,7 @@ from core.m5_model import (
     _prior_only_groups,
     _train_priors,
     model_group,
+    raw_score,
 )
 
 
@@ -350,3 +351,106 @@ def fit_m6_models(
         "seed": seed,
         "grid": PARAM_GRID,
     }
+
+
+def predict_frozen_models(
+    feature_rows: list[dict[str, str]],
+    training_feature_rows: list[dict[str, str]],
+    model_dir: str | Path = "models",
+    seed: int = 20250308,
+) -> list[dict[str, str]]:
+    training = [
+        row
+        for row in training_feature_rows
+        if row["split"] == "train"
+        and row["label_broad"] in {"0", "1"}
+        and row["router_class"]
+    ]
+    group_names = list(dict.fromkeys(model_group(row["router_class"]) for row in training))
+    if not training:
+        raise ValueError("Frozen M6 inference requires the chr22 TRAIN feature rows")
+    prior_only_groups = _prior_only_groups(training, group_names)
+    prior_rates = _train_priors(training, group_names)
+    unseen_groups = {
+        model_group(row["router_class"]) for row in feature_rows
+    } - prior_rates.keys()
+    prior_only_groups.update(unseen_groups)
+    prior_rates.update({group: 0.0 for group in unseen_groups})
+
+    output = []
+    model_path = Path(model_dir)
+    for row in feature_rows:
+        group = model_group(row["router_class"])
+        output.append(
+            {
+                "model": "class_only",
+                "VariationID": row["VariationID"],
+                "model_group": group,
+                "probability": f"{prior_rates[group]:.12g}",
+                "prediction": str(int(prior_rates[group] > 0.5)),
+                "scored": str(
+                    any(raw_score(row, predictor) is not None for predictor in PREDICTORS)
+                ).lower(),
+            }
+        )
+
+    for name, include_router, predictor_names in MODEL_CONFIGS:
+        artifact_path = model_path / f"{name}.joblib"
+        if not artifact_path.is_file():
+            raise FileNotFoundError(f"Frozen M6 model is missing: {artifact_path}")
+        artifact = joblib.load(artifact_path)
+        if (
+            artifact.get("seed") != seed
+            or artifact.get("include_router") != include_router
+            or artifact.get("predictor_names") != sorted(predictor_names)
+        ):
+            raise ValueError(f"Frozen M6 model does not match expected setup: {artifact_path}")
+        features = _features(
+            feature_rows,
+            predictor_names,
+            include_router,
+            artifact.get("router_categories"),
+        ).reindex(columns=artifact["feature_columns"])
+        probabilities: dict[int, float] = {}
+        non_prior = [
+            index
+            for index, row in enumerate(feature_rows)
+            if model_group(row["router_class"]) not in prior_only_groups
+        ]
+        if non_prior:
+            raw_probabilities = artifact["estimator"].predict_proba(
+                features.iloc[non_prior]
+            )[:, 1]
+            calibrated = artifact["isotonic"].predict(raw_probabilities)
+            probabilities = {
+                index: float(value) for index, value in zip(non_prior, calibrated)
+            }
+        threshold = artifact["threshold"]
+        for index, row in enumerate(feature_rows):
+            group = model_group(row["router_class"])
+            probability = (
+                prior_rates[group]
+                if group in prior_only_groups
+                else probabilities[index]
+            )
+            has_score = any(
+                _number(row.get(f"cal_{predictor.name}")) is not None
+                for predictor in PREDICTORS
+                if predictor.name in predictor_names
+            )
+            prediction = (
+                int(probability > 0.5)
+                if group in prior_only_groups
+                else int(threshold is not None and probability >= threshold)
+            )
+            output.append(
+                {
+                    "model": name,
+                    "VariationID": row["VariationID"],
+                    "model_group": group,
+                    "probability": f"{probability:.12g}",
+                    "prediction": str(prediction),
+                    "scored": str(has_score).lower(),
+                }
+            )
+    return output

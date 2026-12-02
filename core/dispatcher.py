@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 from core import registry, store
+from core.chromosome import resolve_chromosome_config
 
 
 def _load_module(meta):
@@ -20,6 +21,7 @@ def expected_paths(meta, cfg, chrom):
 
 
 def call(name, chrom, cfg, tools_dir="tools"):
+    cfg = resolve_chromosome_config(cfg, chrom)
     reg = registry.load_all(tools_dir)
     if name not in reg:
         raise KeyError(f"Tool '{name}' nahi mila. Available: {sorted(reg)}")

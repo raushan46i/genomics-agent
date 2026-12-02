@@ -8,9 +8,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from core.m5_model import fit_and_evaluate  # noqa: E402
+from core.m5_model import apply_frozen_calibration, fit_and_evaluate  # noqa: E402
 from core.router_logic import load_table  # noqa: E402
-from scripts.build_features import FEATURE_COLUMNS, build_feature_rows  # noqa: E402
+from scripts.build_features import FEATURE_COLUMNS, _read_tsv, build_feature_rows  # noqa: E402
 
 
 METRIC_COLUMNS = (
@@ -185,7 +185,8 @@ def _path_from_config(value: str) -> Path:
 
 def run(inputs, out_dir, params):
     global_cfg = params["global_cfg"]
-    labels_path = _path_from_config(global_cfg["labels"])
+    external = global_cfg.get("external_validation", False)
+    labels_path = None if external else _path_from_config(global_cfg["labels"])
     rows, _stats = build_feature_rows(
         vcf_path=inputs["normalised_vcf"],
         router_path=inputs["routed_tsv"],
@@ -195,6 +196,30 @@ def run(inputs, out_dir, params):
         dbscsnv_path=inputs["dbscsnv_table"],
         labels_path=labels_path,
     )
+    if external:
+        reference_path = (
+            _path_from_config(global_cfg["output_dir"])
+            / "features"
+            / "22"
+            / "features.tsv"
+        )
+        if not reference_path.is_file():
+            raise FileNotFoundError(
+                f"Frozen chr22 M5 feature table not found: {reference_path}"
+            )
+        apply_frozen_calibration(rows, list(_read_tsv(reference_path)))
+        output_dir = Path(out_dir)
+        feature_output = output_dir / "calibrated_features.tsv"
+        _write_tsv(feature_output, FEATURE_COLUMNS, rows)
+        canonical_features = (
+            _path_from_config(global_cfg.get("output_dir", "data/outputs"))
+            / "features"
+            / str(params["chrom"])
+            / "features.tsv"
+        )
+        _write_tsv(canonical_features, FEATURE_COLUMNS, rows)
+        print(f"applied cached chr22 M5 transforms to {len(rows)} external rows")
+        return {"m5_features": str(feature_output)}
     routing_path = _path_from_config(global_cfg.get("routing_table", "config/routing.yaml"))
     classes, fallback = load_table(routing_path)
     class_order = [item["name"] for item in classes] + [fallback]

@@ -3,17 +3,29 @@
 import sys
 sys.path.insert(0, ".")
 from core import registry
+from core.chromosome import resolve_chromosome_config
 
 configfile: "config.yaml"
 
 CFG_FILE = (list(workflow.overwrite_configfiles) or list(workflow.configfiles))[-1]  # --configfile ho to wahi, warna config.yaml
 CHROMS = [str(c) for c in config["chromosomes"]]
+CHROM_CONFIG = {
+    chrom: resolve_chromosome_config(config, chrom) for chrom in CHROMS
+}
 OUT = config.get("output_dir", "data/outputs")
 REG = registry.load_all("tools")
+EXTERNAL_VALIDATION = bool(config.get("external_validation", False))
 if not config.get("intervar_enabled", False):
     REG.pop("intervar", None)
 if str(config.get("input_build", "GRCh38")).lower() not in {"grch37", "hg19"}:
     REG.pop("liftover", None)
+if EXTERNAL_VALIDATION:
+    REG.pop("risk_coverage", None)
+    REG.pop("report", None)
+else:
+    REG.pop("phase8_report", None)
+    REG["m6"]["produces"].pop("m6_predictions")
+    REG["acmg"]["consumes"].remove("m6_predictions")
 PROD = registry.producers(REG)
 
 problems = registry.check(REG)
@@ -33,25 +45,67 @@ rule all:
     input:
         [expand(out_path(n, d), chrom=CHROMS) for n, d in FINAL]
 
-rule prep_input:
-    input:
-        raw=config["raw_input"]
-    output:
-        vcf=config["input_vcf"],
-        index=config["input_vcf"] + ".tbi",
-        labels=config["labels"]
-    params:
-        chrom_prefix=config["chrom_prefix"]
-    shell:
-        "python scripts/prep_clinvar.py --input {input.raw:q} "
-        "--chrom-prefix {params.chrom_prefix:q} --out-vcf {output.vcf:q} "
-        "--labels {output.labels:q}"
+INPUT_TEMPLATE = config.get("chromosome_templates", {}).get(
+    "input_vcf", "data/input/clinvar_chr{chrom}.vcf.gz"
+)
+LABELS_TEMPLATE = config.get("chromosome_templates", {}).get(
+    "labels", "data/input/clinvar_chr{chrom}_labels.tsv"
+)
+NON22_CHROMS = [chrom for chrom in CHROMS if chrom != "22"]
+
+if "22" in CHROMS:
+    rule prep_input_chr22:
+        input:
+            raw=CHROM_CONFIG["22"]["raw_input"]
+        output:
+            vcf=CHROM_CONFIG["22"]["input_vcf"],
+            index=CHROM_CONFIG["22"]["input_vcf"] + ".tbi",
+            labels=CHROM_CONFIG["22"]["labels"]
+        params:
+            chrom_prefix=config["chrom_prefix"],
+            input_build=config.get("input_build", config["genome_build"])
+        shell:
+            "python scripts/prep_clinvar.py --input {input.raw:q} "
+            "--chromosome 22 --build {params.input_build:q} "
+            "--chrom-prefix {params.chrom_prefix:q} --out-vcf {output.vcf:q} "
+            "--labels {output.labels:q}"
+
+if NON22_CHROMS:
+    rule prep_input:
+        input:
+            raw=lambda wildcards: CHROM_CONFIG[wildcards.chrom]["raw_input"]
+        output:
+            vcf=INPUT_TEMPLATE,
+            index=INPUT_TEMPLATE + ".tbi",
+            labels=LABELS_TEMPLATE
+        params:
+            chrom_prefix=config["chrom_prefix"],
+            input_build=config.get("input_build", config["genome_build"])
+        wildcard_constraints:
+            chrom="|".join(NON22_CHROMS)
+        shell:
+            "python scripts/prep_clinvar.py --input {input.raw:q} "
+            "--chromosome {wildcards.chrom:q} --build {params.input_build:q} "
+            "--chrom-prefix {params.chrom_prefix:q} --out-vcf {output.vcf:q} "
+            "--labels {output.labels:q}"
 
 for _name, _meta in REG.items():
     _inputs = [out_path(PROD[d], d) for d in _meta["consumes"]]
     if _name == "normalise":
-        _inputs += [config["input_vcf"], config["input_vcf"] + ".tbi", config["labels"]]
+        _dependencies = list(_inputs)
+        _inputs = lambda wildcards, dependencies=_dependencies: [
+            *dependencies,
+            CHROM_CONFIG[wildcards.chrom]["input_vcf"],
+            CHROM_CONFIG[wildcards.chrom]["input_vcf"] + ".tbi",
+            CHROM_CONFIG[wildcards.chrom]["labels"],
+        ]
     _outputs = [out_path(_name, d) for d in _meta["produces"]]
+    _external_arg = (
+        " --external-validation true"
+        if EXTERNAL_VALIDATION
+        and _name in {"m5", "m6", "gnomad", "acmg", "phase8_report"}
+        else ""
+    )
     rule:
         name: f"run_{_name}"
         input: _inputs
@@ -60,4 +114,5 @@ for _name, _meta in REG.items():
             tool=_name,
             cfg=CFG_FILE
         shell:
-            "python -m core.cli run --tool {params.tool} --chrom {wildcards.chrom} --config {params.cfg}"
+            "python -m core.cli run --tool {params.tool} --chrom {wildcards.chrom} "
+            "--config {params.cfg}" + _external_arg
